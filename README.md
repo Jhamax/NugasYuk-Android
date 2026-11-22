@@ -64,7 +64,7 @@ com.tim3.nugasyuk/
 1. Pastikan sudah menginstal **Android Studio** versi terbaru (Ladybug atau lebih baru) beserta **JDK 17**.
 2. Clone repository ini:
    ```bash
-   git clone https://github.com/USERNAME_ANDA/NugasYuk-Android.git
+   https://github.com/Jhamax/NugasYuk-Android.git
    ```
 3. Buka folder proyek di Android Studio.
 4. Tunggu hingga proses **Gradle Sync** selesai mengunduh seluruh *dependencies*.
