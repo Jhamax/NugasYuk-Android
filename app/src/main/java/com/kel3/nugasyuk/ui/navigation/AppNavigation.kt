@@ -28,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
 import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
+import com.kel3.nugasyuk.ui.screens.beranda.BerandaScreen
 
 sealed class Screen(val route: String) {
     data object Login : Screen("login")
@@ -101,6 +102,16 @@ fun MainScaffold(onLogout: () -> Unit) {
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    val navigateToTab: (String) -> Unit = { route ->
+        bottomNavController.navigate(route) {
+            popUpTo(bottomNavController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar(
@@ -110,15 +121,7 @@ fun MainScaffold(onLogout: () -> Unit) {
                     val selected = currentRoute == item.route
                     NavigationBarItem(
                         selected = selected,
-                        onClick = {
-                            bottomNavController.navigate(item.route) {
-                                popUpTo(bottomNavController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { navigateToTab(item.route) },
                         icon = {
                             Icon(
                                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -146,9 +149,11 @@ fun MainScaffold(onLogout: () -> Unit) {
             startDestination = BottomNavItem.Beranda.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            // Placeholder sementara untuk masing-masing anggota tim:
             composable(BottomNavItem.Beranda.route) {
-                PlaceholderScreen("Halaman Beranda (Dikerjakan Naufal)")
+                BerandaScreen(
+                    onNavigateToFokus = { navigateToTab(BottomNavItem.Fokus.route) },
+                    onNavigateToKelasku = { navigateToTab(BottomNavItem.Kelasku.route) }
+                )
             }
             composable(BottomNavItem.Kelasku.route) {
                 PlaceholderScreen("Halaman Kelasku (Dikerjakan Rifki)")

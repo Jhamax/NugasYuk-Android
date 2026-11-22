@@ -3,6 +3,7 @@ package com.kel3.nugasyuk.di
 import android.content.Context
 import androidx.room.Room
 import com.kel3.nugasyuk.data.local.AppDatabase
+import com.kel3.nugasyuk.data.local.dao.ProduktifDao
 import com.kel3.nugasyuk.data.local.dao.UserDao
 import dagger.Module
 import dagger.Provides
@@ -27,4 +28,6 @@ object DatabaseModule {
 
     @Provides
     fun provideUserDao(database: AppDatabase): UserDao = database.userDao()
+    @Provides
+    fun provideProduktifDao(database: AppDatabase): ProduktifDao = database.produktifDao()
 }
