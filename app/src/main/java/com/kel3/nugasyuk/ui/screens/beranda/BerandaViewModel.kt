@@ -93,7 +93,12 @@ class BerandaViewModel @Inject constructor(
 
     fun toggleTugasSelesai(tugas: TugasEntity) {
         viewModelScope.launch {
-            produktifDao.updateStatusTugas(tugas.id, !tugas.isSelesai)
+            val next = !tugas.isSelesai
+            produktifDao.updateStatusTugas(
+                tugasId = tugas.id,
+                isSelesai = next,
+                completedAt = if (next) System.currentTimeMillis() else null
+            )
         }
     }
 }

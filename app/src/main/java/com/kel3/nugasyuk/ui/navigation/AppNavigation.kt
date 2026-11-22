@@ -4,36 +4,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
 import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
 import com.kel3.nugasyuk.ui.screens.beranda.BerandaScreen
+import com.kel3.nugasyuk.ui.screens.kelasku.DetailKelasScreen
+import com.kel3.nugasyuk.ui.screens.kelasku.KelaskuScreen
 
 sealed class Screen(val route: String) {
     data object Login : Screen("login")
     data object Register : Screen("register")
     data object Main : Screen("main")
+    data object DetailKelas : Screen("detail_kelas/{kelasId}") {
+        fun createRoute(kelasId: Int) = "detail_kelas/$kelasId"
+    }
 }
 
 enum class BottomNavItem(
@@ -60,9 +55,7 @@ fun AppNavigation(isLoggedIn: Boolean) {
     ) {
         composable(Screen.Login.route) {
             LoginScreen(
-                onNavigateToRegister = {
-                    rootNavController.navigate(Screen.Register.route)
-                },
+                onNavigateToRegister = { rootNavController.navigate(Screen.Register.route) },
                 onLoginSuccess = {
                     rootNavController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
@@ -73,9 +66,7 @@ fun AppNavigation(isLoggedIn: Boolean) {
 
         composable(Screen.Register.route) {
             RegisterScreen(
-                onNavigateToLogin = {
-                    rootNavController.popBackStack()
-                },
+                onNavigateToLogin = { rootNavController.popBackStack() },
                 onRegisterSuccess = {
                     rootNavController.navigate(Screen.Main.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
@@ -86,6 +77,9 @@ fun AppNavigation(isLoggedIn: Boolean) {
 
         composable(Screen.Main.route) {
             MainScaffold(
+                onNavigateToDetailKelas = { kelasId ->
+                    rootNavController.navigate(Screen.DetailKelas.createRoute(kelasId))
+                },
                 onLogout = {
                     rootNavController.navigate(Screen.Login.route) {
                         popUpTo(Screen.Main.route) { inclusive = true }
@@ -93,14 +87,25 @@ fun AppNavigation(isLoggedIn: Boolean) {
                 }
             )
         }
+
+        composable(
+            route = Screen.DetailKelas.route,
+            arguments = listOf(navArgument("kelasId") { type = NavType.IntType })
+        ) {
+            DetailKelasScreen(onBack = { rootNavController.popBackStack() })
+        }
     }
 }
 
 @Composable
-fun MainScaffold(onLogout: () -> Unit) {
+fun MainScaffold(
+    onNavigateToDetailKelas: (Int) -> Unit,
+    onLogout: () -> Unit
+) {
     val bottomNavController = rememberNavController()
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    var openAddKelasTrigger by remember { mutableStateOf(false) }
 
     val navigateToTab: (String) -> Unit = { route ->
         bottomNavController.navigate(route) {
@@ -114,9 +119,7 @@ fun MainScaffold(onLogout: () -> Unit) {
 
     Scaffold(
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 BottomNavItem.entries.forEach { item ->
                     val selected = currentRoute == item.route
                     NavigationBarItem(
@@ -152,11 +155,22 @@ fun MainScaffold(onLogout: () -> Unit) {
             composable(BottomNavItem.Beranda.route) {
                 BerandaScreen(
                     onNavigateToFokus = { navigateToTab(BottomNavItem.Fokus.route) },
-                    onNavigateToKelasku = { navigateToTab(BottomNavItem.Kelasku.route) }
+                    onNavigateToKelasku = {
+                        openAddKelasTrigger = false
+                        navigateToTab(BottomNavItem.Kelasku.route)
+                    },
+                    onTambahKelas = {
+                        openAddKelasTrigger = true
+                        navigateToTab(BottomNavItem.Kelasku.route)
+                    }
                 )
             }
             composable(BottomNavItem.Kelasku.route) {
-                PlaceholderScreen("Halaman Kelasku (Dikerjakan Rifki)")
+                KelaskuScreen(
+                    openAddSheetInitially = openAddKelasTrigger,
+                    onAddSheetConsumed = { openAddKelasTrigger = false },
+                    onNavigateToDetailKelas = onNavigateToDetailKelas
+                )
             }
             composable(BottomNavItem.Fokus.route) {
                 PlaceholderScreen("Halaman Fokus Pomodoro (Dikerjakan Rahman)")

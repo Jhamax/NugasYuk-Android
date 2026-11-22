@@ -10,6 +10,8 @@ data class KelasEntity(
     val userId: Int,
     val namaKelas: String,
     val namaDosen: String,
-    val semester: String,
-    val warnaLabel: String // "BLUE", "GREEN", "YELLOW", "RED"
+    val semester: String, // contoh: "Semester 2 • 2025/2026"
+    val iconName: String = "CODE", // "CODE", "DATABASE", "BOOK", "EDIT", "CALCULATOR", "WEB"
+    val warnaLabel: String = "BLUE", // "BLUE", "GREEN", "YELLOW", "RED"
+    val isAktif: Boolean = true
 )

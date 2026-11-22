@@ -1,0 +1,139 @@
+package com.kel3.nugasyuk.ui.screens.kelasku
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+import com.kel3.nugasyuk.data.local.entity.KelasEntity
+import com.kel3.nugasyuk.data.local.entity.TugasEntity
+import com.kel3.nugasyuk.data.preferences.SessionManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class KelasCardModel(
+    val kelas: KelasEntity,
+    val totalTugas: Int,
+    val tugasSelesai: Int,
+    val progressPercent: Int
+)
+
+data class KelaskuUiState(
+    val isDarkMode: Boolean = false,
+    val searchQuery: String = "",
+    val selectedStatus: String = "Aktif", // "Aktif", "Selesai", "Semua"
+    val selectedSemester: String = "Semua",
+    val selectedColorFilter: String? = null, // "BLUE", "GREEN", "YELLOW", "RED" atau null
+    val availableSemesters: List<String> = listOf("Semua"),
+    val filteredKelas: List<KelasCardModel> = emptyList()
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class KelaskuViewModel @Inject constructor(
+    private val produktifDao: ProduktifDao,
+    private val sessionManager: SessionManager
+) : ViewModel() {
+
+    private val _searchQuery = MutableStateFlow("")
+    private val _selectedStatus = MutableStateFlow("Aktif")
+    private val _selectedSemester = MutableStateFlow("Semua")
+    private val _selectedColor = MutableStateFlow<String?>(null)
+
+    private val currentUserId = sessionManager.loggedInUserId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val uiState: StateFlow<KelaskuUiState> = currentUserId
+        .flatMapLatest { userId ->
+            if (userId == null) {
+                flowOf(KelaskuUiState())
+            } else {
+                combine(
+                    produktifDao.getKelasByUser(userId),
+                    produktifDao.getTugasByUser(userId),
+                    sessionManager.isDarkMode,
+                    _searchQuery,
+                    _selectedStatus,
+                    _selectedSemester,
+                    _selectedColor
+                ) { args ->
+                    @Suppress("UNCHECKED_CAST")
+                    val kelasList = args[0] as List<KelasEntity>
+                    @Suppress("UNCHECKED_CAST")
+                    val tugasList = args[1] as List<TugasEntity>
+                    val isDark = args[2] as Boolean
+                    val query = args[3] as String
+                    val status = args[4] as String
+                    val semester = args[5] as String
+                    val color = args[6] as String?
+
+                    val semesters = listOf("Semua") + kelasList.map { it.semester }.distinct()
+
+                    val mapped = kelasList
+                        .filter { kelas ->
+                            val matchQuery = query.isBlank() ||
+                                    kelas.namaKelas.contains(query, ignoreCase = true) ||
+                                    kelas.namaDosen.contains(query, ignoreCase = true)
+                            val matchStatus = when (status) {
+                                "Aktif" -> kelas.isAktif
+                                "Selesai" -> !kelas.isAktif
+                                else -> true
+                            }
+                            val matchSemester = semester == "Semua" || kelas.semester == semester
+                            val matchColor = color == null || kelas.warnaLabel == color
+                            matchQuery && matchStatus && matchSemester && matchColor
+                        }
+                        .map { kelas ->
+                            val tugasKelas = tugasList.filter { it.kelasId == kelas.id }
+                            val selesai = tugasKelas.count { it.isSelesai }
+                            val total = tugasKelas.size
+                            val persen = if (total == 0) 0 else (selesai * 100) / total
+                            KelasCardModel(kelas, total, selesai, persen)
+                        }
+
+                    KelaskuUiState(
+                        isDarkMode = isDark,
+                        searchQuery = query,
+                        selectedStatus = status,
+                        selectedSemester = semester,
+                        selectedColorFilter = color,
+                        availableSemesters = semesters,
+                        filteredKelas = mapped
+                    )
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), KelaskuUiState())
+
+    fun onSearchChange(q: String) { _searchQuery.value = q }
+    fun onStatusChange(s: String) { _selectedStatus.value = s }
+    fun onSemesterChange(sem: String) { _selectedSemester.value = sem }
+    fun onColorToggle(colorKey: String) {
+        _selectedColor.value = if (_selectedColor.value == colorKey) null else colorKey
+    }
+
+    fun tambahKelas(
+        semester: String,
+        namaKelas: String,
+        namaDosen: String,
+        iconName: String,
+        warnaLabel: String
+    ) {
+        val uid = currentUserId.value ?: return
+        if (namaKelas.isBlank() || namaDosen.isBlank()) return
+        viewModelScope.launch {
+            produktifDao.insertKelas(
+                KelasEntity(
+                    userId = uid,
+                    namaKelas = namaKelas.trim(),
+                    namaDosen = namaDosen.trim(),
+                    semester = semester.trim(),
+                    iconName = iconName,
+                    warnaLabel = warnaLabel,
+                    isAktif = true
+                )
+            )
+        }
+    }
+}

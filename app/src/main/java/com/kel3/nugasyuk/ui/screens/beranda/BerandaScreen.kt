@@ -20,11 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kel3.nugasyuk.data.local.entity.TugasEntity
+import com.kel3.nugasyuk.ui.components.KelasColorOption
+import com.kel3.nugasyuk.ui.components.KelasIconOption
 import com.kel3.nugasyuk.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -34,6 +37,7 @@ import java.util.concurrent.TimeUnit
 fun BerandaScreen(
     onNavigateToFokus: () -> Unit,
     onNavigateToKelasku: () -> Unit,
+    onTambahKelas: () -> Unit,
     viewModel: BerandaViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -58,7 +62,7 @@ fun BerandaScreen(
         item {
             QuickActionSection(
                 onMulaiFokus = onNavigateToFokus,
-                onTambahKelas = onNavigateToKelasku
+                onTambahKelas = onTambahKelas
             )
         }
 
@@ -80,7 +84,9 @@ fun BerandaScreen(
         item {
             DaftarKelaskuSection(
                 daftarKelas = state.daftarKelas,
-                onLihatSemua = onNavigateToKelasku
+                isDark = state.isDarkMode,
+                onLihatSemua = onNavigateToKelasku,
+                onTambahKelas = onTambahKelas
             )
         }
 
@@ -117,6 +123,7 @@ fun BerandaScreen(
             items(state.deadlineMendesak, key = { it.id }) { tugas ->
                 DeadlineItemCard(
                     tugas = tugas,
+                    isDark = state.isDarkMode,
                     onCheckedChange = { viewModel.toggleTugasSelesai(tugas) }
                 )
             }
@@ -499,13 +506,18 @@ private fun ProductivityStatsSection(
 @Composable
 private fun DaftarKelaskuSection(
     daftarKelas: List<KelasWithProgress>,
-    onLihatSemua: () -> Unit
+    isDark: Boolean,
+    onLihatSemua: () -> Unit,
+    onTambahKelas: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onLihatSemua() },
+                .clickable {
+                    // Jika kosong, arahkan langsung ke Tambah Kelas; jika sudah ada, buka Halaman Kelasku
+                    if (daftarKelas.isEmpty()) onTambahKelas() else onLihatSemua()
+                },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -526,12 +538,13 @@ private fun DaftarKelaskuSection(
             EmptyStateCard(
                 icon = Icons.Outlined.School,
                 title = "Belum ada mata kuliah",
-                subtitle = "Tekan 'Tambah Kelas' di atas untuk mulai mengatur jadwal & tugas kuliah."
+                subtitle = "Ketuk di sini atau tekan 'Tambah Kelas' untuk mulai mengatur jadwal & tugas kuliah.",
+                onClick = onTambahKelas
             )
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(daftarKelas, key = { it.kelas.id }) { item ->
-                    KelasHomeCard(item = item, onClick = onLihatSemua)
+                    KelasHomeCard(item = item, isDark = isDark, onClick = onLihatSemua)
                 }
             }
         }
@@ -539,13 +552,13 @@ private fun DaftarKelaskuSection(
 }
 
 @Composable
-private fun KelasHomeCard(item: KelasWithProgress, onClick: () -> Unit) {
-    val (accentColor, bgColor) = when (item.kelas.warnaLabel) {
-        "YELLOW" -> LabelYellow to LabelYellowBg
-        "BLUE" -> LabelBlue to LabelBlueBg
-        "RED" -> LabelRed to LabelRedBg
-        else -> LabelGreen to LabelGreenBg
-    }
+private fun KelasHomeCard(
+    item: KelasWithProgress,
+    isDark: Boolean,
+    onClick: () -> Unit
+) {
+    val (accentColor, bgColor) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
+    val iconVector = KelasIconOption.fromKey(item.kelas.iconName)
 
     Surface(
         onClick = onClick,
@@ -563,7 +576,7 @@ private fun KelasHomeCard(item: KelasWithProgress, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Code,
+                    imageVector = iconVector,
                     contentDescription = null,
                     tint = accentColor,
                     modifier = Modifier.size(20.dp)
@@ -605,6 +618,8 @@ private fun KelasHomeCard(item: KelasWithProgress, onClick: () -> Unit) {
             Text(
                 text = item.kelas.semester,
                 fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -621,11 +636,12 @@ private fun KelasHomeCard(item: KelasWithProgress, onClick: () -> Unit) {
 @Composable
 private fun DeadlineItemCard(
     tugas: TugasEntity,
+    isDark: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     val diffMillis = tugas.deadlineTimestamp - System.currentTimeMillis()
     val diffDays = TimeUnit.MILLISECONDS.toDays(diffMillis)
-    val isUrgent = diffDays <= 1
+    val isUrgent = diffDays <= 1 || tugas.prioritas == "HIGH"
 
     val statusText = when {
         diffDays < 0 -> "Terlewat"
@@ -634,7 +650,11 @@ private fun DeadlineItemCard(
     }
 
     val badgeColor = if (isUrgent) LabelRed else LabelYellow
-    val badgeBg = if (isUrgent) LabelRedBg else LabelYellowBg
+    val badgeBg = if (isUrgent) {
+        if (isDark) LabelRed.copy(alpha = 0.22f) else LabelRedBg
+    } else {
+        if (isDark) LabelYellow.copy(alpha = 0.22f) else LabelYellowBg
+    }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -691,9 +711,12 @@ private fun DeadlineItemCard(
 private fun EmptyStateCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
-    subtitle: String
+    subtitle: String,
+    onClick: (() -> Unit)? = null
 ) {
     Surface(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -723,7 +746,7 @@ private fun EmptyStateCard(
                 text = subtitle,
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
         }
     }

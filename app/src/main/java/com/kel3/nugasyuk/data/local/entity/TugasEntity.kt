@@ -10,6 +10,9 @@ data class TugasEntity(
     val userId: Int,
     val kelasId: Int,
     val judulTugas: String,
-    val deadlineTimestamp: Long, // Waktu deadline dalam milidetik
-    val isSelesai: Boolean = false
+    val deskripsi: String = "",
+    val prioritas: String = "MEDIUM", // "HIGH", "MEDIUM", "LOW"
+    val deadlineTimestamp: Long,
+    val isSelesai: Boolean = false,
+    val completedTimestamp: Long? = null
 )
