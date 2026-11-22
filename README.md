@@ -86,10 +86,10 @@ Agar kolaborasi berjalan lancar tanpa konflik kode:
      git pull origin dev
      ```
    * Buat *branch* baru dari `dev` sesuai fitur yang dikerjakan:
-     * `dev/faishal`
-     * `dev/rifki`
-     * `dev/naufal`
-     * `dev/rahman`
+     * `dev-faishal`
+     * `dev-rifki`
+     * `dev-naufal`
+     * `dev-rahman`
    * Gunakan format pesan *commit* yang jelas (`feat:`, `fix:`, `ui:`, `chore:`):
      ```bash
      git commit -m "feat: menambahkan halaman registrasi dan validasi NIM"
