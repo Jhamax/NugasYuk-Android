@@ -1,0 +1,174 @@
+package com.kel3.nugasyuk.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
+import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
+
+sealed class Screen(val route: String) {
+    data object Login : Screen("login")
+    data object Register : Screen("register")
+    data object Main : Screen("main")
+}
+
+enum class BottomNavItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    Beranda("beranda", "Beranda", Icons.Rounded.Home, Icons.Outlined.Home),
+    Kelasku("kelasku", "Kelasku", Icons.Rounded.Book, Icons.Outlined.Book),
+    Fokus("fokus", "Fokus", Icons.Rounded.Timer, Icons.Outlined.Timer),
+    Riwayat("riwayat", "Riwayat", Icons.Rounded.History, Icons.Outlined.History),
+    Profil("profil", "Profil", Icons.Rounded.Person, Icons.Outlined.Person)
+}
+
+@Composable
+fun AppNavigation(isLoggedIn: Boolean) {
+    val rootNavController = rememberNavController()
+    val startDestination = if (isLoggedIn) Screen.Main.route else Screen.Login.route
+
+    NavHost(
+        navController = rootNavController,
+        startDestination = startDestination
+    ) {
+        composable(Screen.Login.route) {
+            LoginScreen(
+                onNavigateToRegister = {
+                    rootNavController.navigate(Screen.Register.route)
+                },
+                onLoginSuccess = {
+                    rootNavController.navigate(Screen.Main.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Screen.Register.route) {
+            RegisterScreen(
+                onNavigateToLogin = {
+                    rootNavController.popBackStack()
+                },
+                onRegisterSuccess = {
+                    rootNavController.navigate(Screen.Main.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Screen.Main.route) {
+            MainScaffold(
+                onLogout = {
+                    rootNavController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Main.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun MainScaffold(onLogout: () -> Unit) {
+    val bottomNavController = rememberNavController()
+    val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                BottomNavItem.entries.forEach { item ->
+                    val selected = currentRoute == item.route
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            bottomNavController.navigate(item.route) {
+                                popUpTo(bottomNavController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.label
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = item.label,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = bottomNavController,
+            startDestination = BottomNavItem.Beranda.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            // Placeholder sementara untuk masing-masing anggota tim:
+            composable(BottomNavItem.Beranda.route) {
+                PlaceholderScreen("Halaman Beranda (Dikerjakan Naufal)")
+            }
+            composable(BottomNavItem.Kelasku.route) {
+                PlaceholderScreen("Halaman Kelasku (Dikerjakan Rifki)")
+            }
+            composable(BottomNavItem.Fokus.route) {
+                PlaceholderScreen("Halaman Fokus Pomodoro (Dikerjakan Rahman)")
+            }
+            composable(BottomNavItem.Riwayat.route) {
+                PlaceholderScreen("Halaman Riwayat & Statistik (Dikerjakan Naufal)")
+            }
+            composable(BottomNavItem.Profil.route) {
+                PlaceholderScreen("Halaman Profil & Pengaturan (Dikerjakan Rahman)")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+    }
+}
