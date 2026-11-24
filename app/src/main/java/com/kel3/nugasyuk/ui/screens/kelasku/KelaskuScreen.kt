@@ -1,6 +1,12 @@
 package com.kel3.nugasyuk.ui.screens.kelasku
 
+import android.graphics.BitmapFactory
+import com.kel3.nugasyuk.data.local.LocalMediaStorage
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,14 +27,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.kel3.nugasyuk.data.local.entity.KelasEntity
 import com.kel3.nugasyuk.ui.components.KelasColorOption
 import com.kel3.nugasyuk.ui.components.KelasIconOption
+import com.kel3.nugasyuk.ui.components.KelasLogoBox
+import com.kel3.nugasyuk.ui.components.SEMESTER_OPTIONS
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,175 +62,211 @@ fun KelaskuScreen(
     }
 
     if (showAddSheet) {
-        TambahKelasBottomSheet(
+        KelasFormBottomSheet(
+            existingKelas = null,
+            isDark = state.isDarkMode,
             onDismiss = { showAddSheet = false },
-            onSave = { sem, nama, dosen, icon, warna ->
-                viewModel.tambahKelas(sem, nama, dosen, icon, warna)
+            onSave = { sem, nama, dosen, icon, logoUri, warna ->
+                viewModel.tambahKelas(sem, nama, dosen, icon, logoUri, warna)
                 showAddSheet = false
             }
         )
     }
 
-    Column(
+    // Menggunakan satu LazyColumn agar seluruh halaman dapat di-scroll dengan lancar di mode landscape
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // HEADER
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "NugasYuk!",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Halaman Kelasku",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-
-            FilledIconButton(
-                onClick = { showAddSheet = true },
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier.size(46.dp)
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Tambah Kelas")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // SEARCH BAR
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = viewModel::onSearchChange,
-            placeholder = { Text("Cari Kelas...", fontSize = 14.sp) },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.onSearchChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Hapus")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // FILTER DROPDOWN (Status & Semester)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FilterDropdownBox(
-                label = "Status: ${state.selectedStatus}",
-                options = listOf("Aktif", "Selesai", "Semua"),
-                onSelect = viewModel::onStatusChange,
-                modifier = Modifier.weight(1f)
-            )
-            FilterDropdownBox(
-                label = if (state.selectedSemester == "Semua") "Semester: Semua" else state.selectedSemester.substringBefore("•").trim(),
-                options = state.availableSemesters,
-                onSelect = viewModel::onSemesterChange,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // FILTER CHIP WARNA (Blue, Green, Yellow, Red)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(KelasColorOption.entries) { colorOpt ->
-                val isSelected = state.selectedColorFilter == colorOpt.key
-                val (_, bg) = KelasColorOption.getStyle(colorOpt.key, state.isDarkMode)
-                Surface(
-                    onClick = { viewModel.onColorToggle(colorOpt.key) },
-                    shape = CircleShape,
-                    color = bg,
-                    border = if (isSelected) BorderStroke(1.5.dp, colorOpt.accent) else null
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(colorOpt.accent)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = colorOpt.label,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = colorOpt.accent
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // SUBHEADER JUMLAH KELAS
-        if (state.filteredKelas.isNotEmpty()) {
+        // 1. HEADER
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Daftar Mata Kuliah",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "${state.filteredKelas.size} kelas",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        // KONTEN DAFTAR KELAS ATAU EMPTY STATE (GAMBAR 1 vs GAMBAR 2)
-        if (state.filteredKelas.isEmpty()) {
-            EmptyKelasState(onTambahClick = { showAddSheet = true })
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(state.filteredKelas, key = { it.kelas.id }) { item ->
-                    KelaskuCardItem(
-                        item = item,
-                        isDark = state.isDarkMode,
-                        onClick = { onNavigateToDetailKelas(item.kelas.id) }
+                Column {
+                    Text(
+                        text = "NugasYuk!",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Halaman Kelasku",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+
+                FilledIconButton(
+                    onClick = { showAddSheet = true },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Tambah Kelas")
+                }
+            }
+        }
+
+        // 2. SEARCH BAR
+        item {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::onSearchChange,
+                placeholder = { Text("Cari Kelas...", fontSize = 14.sp) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.onSearchChange("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Hapus")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // 3. FILTER DROPDOWN (Status & Semester)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FilterDropdownBox(
+                    label = "Status: ${state.selectedStatus}",
+                    options = listOf("Aktif", "Selesai", "Semua"),
+                    onSelect = viewModel::onStatusChange,
+                    modifier = Modifier.weight(1f)
+                )
+                FilterDropdownBox(
+                    label = if (state.selectedSemester == "Semua") "Semester: Semua" else state.selectedSemester,
+                    options = state.availableSemesters,
+                    onSelect = viewModel::onSemesterChange,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 4. FILTER CHIP WARNA (All Colors + 8 Warna Label)
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    val isAllSelected = state.selectedColorFilter == null
+                    Surface(
+                        onClick = { viewModel.selectAllColors() },
+                        shape = CircleShape,
+                        color = if (isAllSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface,
+                        border = if (!isAllSelected) {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        } else null
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Palette,
+                                contentDescription = null,
+                                tint = if (isAllSelected) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "All Colors",
+                                fontSize = 12.sp,
+                                fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isAllSelected) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                items(KelasColorOption.entries) { colorOpt ->
+                    val isSelected = state.selectedColorFilter == colorOpt.key
+                    val (_, bg) = KelasColorOption.getStyle(colorOpt.key, state.isDarkMode)
+                    Surface(
+                        onClick = { viewModel.onColorToggle(colorOpt.key) },
+                        shape = CircleShape,
+                        color = bg,
+                        border = if (isSelected) BorderStroke(1.5.dp, colorOpt.accent) else null
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colorOpt.accent)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = colorOpt.label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = colorOpt.accent
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. SUBHEADER ATAU EMPTY STATE / DAFTAR KELAS
+        if (state.filteredKelas.isEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                EmptyKelasState(onTambahClick = { showAddSheet = true })
+            }
+        } else {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Daftar Mata Kuliah",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "${state.filteredKelas.size} kelas",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            items(state.filteredKelas, key = { it.kelas.id }) { item ->
+                KelaskuCardItem(
+                    item = item,
+                    isDark = state.isDarkMode,
+                    onClick = { onNavigateToDetailKelas(item.kelas.id) }
+                )
             }
         }
     }
@@ -281,8 +330,7 @@ private fun KelaskuCardItem(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val (accent, bg) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
-    val iconVector = KelasIconOption.fromKey(item.kelas.iconName)
+    val (accent, _) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
 
     Surface(
         onClick = onClick,
@@ -293,20 +341,15 @@ private fun KelaskuCardItem(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(bg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                KelasLogoBox(
+                    iconName = item.kelas.iconName,
+                    logoUri = item.kelas.logoUri,
+                    warnaLabel = item.kelas.warnaLabel,
+                    isDark = isDark,
+                    boxSize = 46.dp,
+                    iconSize = 24.dp,
+                    cornerRadius = 12.dp
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 
@@ -388,8 +431,8 @@ private fun KelaskuCardItem(
 private fun EmptyKelasState(onTambahClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -446,26 +489,43 @@ private fun EmptyKelasState(onTambahClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TambahKelasBottomSheet(
+fun KelasFormBottomSheet(
+    existingKelas: KelasEntity?,
+    isDark: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String) -> Unit
+    onSave: (String, String, String, String, String?, String) -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val semesterList = listOf(
-        "Semester 1 • 2025/2026",
-        "Semester 2 • 2025/2026",
-        "Semester 3 • 2026/2027",
-        "Semester 4 • 2026/2027",
-        "Semester 5 • 2027/2028",
-        "Semester 6 • 2027/2028"
-    )
-    var selectedSemester by remember { mutableStateOf(semesterList[1]) }
+    val isEditMode = existingKelas != null
+
+    var selectedSemester by remember {
+        mutableStateOf(
+            if (existingKelas != null && SEMESTER_OPTIONS.contains(existingKelas.semester)) {
+                existingKelas.semester
+            } else {
+                SEMESTER_OPTIONS[0]
+            }
+        )
+    }
     var semesterExpanded by remember { mutableStateOf(false) }
 
-    var namaMatkul by remember { mutableStateOf("") }
-    var dosenPengampu by remember { mutableStateOf("") }
-    var selectedIcon by remember { mutableStateOf("CODE") }
-    var selectedColor by remember { mutableStateOf("BLUE") }
+    var namaMatkul by remember { mutableStateOf(existingKelas?.namaKelas ?: "") }
+    var dosenPengampu by remember { mutableStateOf(existingKelas?.namaDosen ?: "") }
+    var selectedIcon by remember { mutableStateOf(existingKelas?.iconName ?: "CODE") }
+    var uploadedLogoPath by remember { mutableStateOf(existingKelas?.logoUri) }
+    var selectedColor by remember { mutableStateOf(existingKelas?.warnaLabel ?: "BLUE") }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val savedPath = LocalMediaStorage.saveCompressedLogo(context, uri)
+            if (savedPath != null) {
+                uploadedLogoPath = savedPath
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -484,9 +544,14 @@ private fun TambahKelasBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Tambah Kelas", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Mulai perjalanan belajar yang lebih teratur.",
+                        text = if (isEditMode) "Edit Kelas" else "Tambah Kelas",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (isEditMode) "Perbarui informasi mata kuliahmu."
+                        else "Mulai perjalanan belajar yang lebih teratur.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -498,7 +563,7 @@ private fun TambahKelasBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Semester Dropdown
+            // Semester Dropdown (Semester 1 - Semester 8)
             Text("Semester", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Box {
@@ -508,9 +573,7 @@ private fun TambahKelasBottomSheet(
                     readOnly = true,
                     trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, null) },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { semesterExpanded = true }
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Box(
                     modifier = Modifier
@@ -521,7 +584,7 @@ private fun TambahKelasBottomSheet(
                     expanded = semesterExpanded,
                     onDismissRequest = { semesterExpanded = false }
                 ) {
-                    semesterList.forEach { sem ->
+                    SEMESTER_OPTIONS.forEach { sem ->
                         DropdownMenuItem(
                             text = { Text(sem) },
                             onClick = {
@@ -563,20 +626,88 @@ private fun TambahKelasBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Pilih Logo Kelas
+            // Pilih Logo Kelas (Ikon Vektor atau Upload Foto 256x256)
             Text("Pilih Logo Kelas", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
-                "Pilih ikon yang paling sesuai dengan kelasmu.",
+                "Pilih ikon bawaan atau unggah foto logo (otomatis dikompres 256x256 px).",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(10.dp))
+
+            // Baris Upload Foto Custom
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val previewBitmap = remember(uploadedLogoPath) {
+                    if (!uploadedLogoPath.isNullOrBlank()) {
+                        val f = File(uploadedLogoPath!!)
+                        if (f.exists()) BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
+                    } else null
+                }
+                val (accentColor, _) = KelasColorOption.getStyle(selectedColor, isDark)
+
+                if (previewBitmap != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                BorderStroke(
+                                    2.dp,
+                                    if (isDark) accentColor else MaterialTheme.colorScheme.primary
+                                ),
+                                RoundedCornerShape(12.dp)
+                            )
+                    ) {
+                        Image(
+                            bitmap = previewBitmap,
+                            contentDescription = "Preview Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (uploadedLogoPath != null) "Ganti Foto Logo" else "Upload Foto Logo",
+                        fontSize = 13.sp
+                    )
+                }
+
+                if (uploadedLogoPath != null) {
+                    IconButton(onClick = { uploadedLogoPath = null }) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = "Hapus Foto",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Grid 6 Ikon Bawaan
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 KelasIconOption.entries.forEach { opt ->
-                    val active = selectedIcon == opt.key
+                    val active = uploadedLogoPath == null && selectedIcon == opt.key
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -591,7 +722,10 @@ private fun TambahKelasBottomSheet(
                                 color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
                                 shape = RoundedCornerShape(12.dp)
                             )
-                            .clickable { selectedIcon = opt.key },
+                            .clickable {
+                                uploadedLogoPath = null
+                                selectedIcon = opt.key
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -606,17 +740,22 @@ private fun TambahKelasBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Warna Label
+            // Warna Label (8 Pilihan Warna)
             Text("Warna Label", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                KelasColorOption.entries.forEach { colorOpt ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(KelasColorOption.entries) { colorOpt ->
                     val active = selectedColor == colorOpt.key
                     Box(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
                             .background(colorOpt.accent)
+                            .border(
+                                width = if (active) 2.5.dp else 0.dp,
+                                color = if (active) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                shape = CircleShape
+                            )
                             .clickable { selectedColor = colorOpt.key },
                         contentAlignment = Alignment.Center
                     ) {
@@ -635,7 +774,16 @@ private fun TambahKelasBottomSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = { onSave(selectedSemester, namaMatkul, dosenPengampu, selectedIcon, selectedColor) },
+                onClick = {
+                    onSave(
+                        selectedSemester,
+                        namaMatkul,
+                        dosenPengampu,
+                        selectedIcon,
+                        uploadedLogoPath,
+                        selectedColor
+                    )
+                },
                 enabled = namaMatkul.isNotBlank() && dosenPengampu.isNotBlank(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -643,7 +791,11 @@ private fun TambahKelasBottomSheet(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text("Simpan Kelas", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    text = if (isEditMode) "Simpan Perubahan" else "Simpan Kelas",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))

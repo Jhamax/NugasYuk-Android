@@ -10,6 +10,10 @@ data class CatatanEntity(
     val userId: Int,
     val kelasId: Int,
     val judulCatatan: String,
-    val isiCatatan: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val isiCatatan: String, // Ringkasan plain text untuk preview kartu
+    val isiHtml: String = "", // Konten terformat lengkap (HTML)
+    val imageUris: String = "", // Dipisahkan tanda '|'
+    val fileAttachments: String = "", // Format "namaFile::uriString" dipisahkan tanda '|'
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )

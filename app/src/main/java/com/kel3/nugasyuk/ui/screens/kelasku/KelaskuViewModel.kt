@@ -6,6 +6,7 @@ import com.kel3.nugasyuk.data.local.dao.ProduktifDao
 import com.kel3.nugasyuk.data.local.entity.KelasEntity
 import com.kel3.nugasyuk.data.local.entity.TugasEntity
 import com.kel3.nugasyuk.data.preferences.SessionManager
+import com.kel3.nugasyuk.ui.components.SEMESTER_OPTIONS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -24,8 +25,8 @@ data class KelaskuUiState(
     val searchQuery: String = "",
     val selectedStatus: String = "Aktif", // "Aktif", "Selesai", "Semua"
     val selectedSemester: String = "Semua",
-    val selectedColorFilter: String? = null, // "BLUE", "GREEN", "YELLOW", "RED" atau null
-    val availableSemesters: List<String> = listOf("Semua"),
+    val selectedColorFilter: String? = null, // null = All Colors
+    val availableSemesters: List<String> = listOf("Semua") + SEMESTER_OPTIONS,
     val filteredKelas: List<KelasCardModel> = emptyList()
 )
 
@@ -68,8 +69,6 @@ class KelaskuViewModel @Inject constructor(
                     val semester = args[5] as String
                     val color = args[6] as String?
 
-                    val semesters = listOf("Semua") + kelasList.map { it.semester }.distinct()
-
                     val mapped = kelasList
                         .filter { kelas ->
                             val matchQuery = query.isBlank() ||
@@ -98,7 +97,7 @@ class KelaskuViewModel @Inject constructor(
                         selectedStatus = status,
                         selectedSemester = semester,
                         selectedColorFilter = color,
-                        availableSemesters = semesters,
+                        availableSemesters = listOf("Semua") + SEMESTER_OPTIONS,
                         filteredKelas = mapped
                     )
                 }
@@ -109,6 +108,7 @@ class KelaskuViewModel @Inject constructor(
     fun onSearchChange(q: String) { _searchQuery.value = q }
     fun onStatusChange(s: String) { _selectedStatus.value = s }
     fun onSemesterChange(sem: String) { _selectedSemester.value = sem }
+    fun selectAllColors() { _selectedColor.value = null }
     fun onColorToggle(colorKey: String) {
         _selectedColor.value = if (_selectedColor.value == colorKey) null else colorKey
     }
@@ -118,6 +118,7 @@ class KelaskuViewModel @Inject constructor(
         namaKelas: String,
         namaDosen: String,
         iconName: String,
+        logoUri: String?,
         warnaLabel: String
     ) {
         val uid = currentUserId.value ?: return
@@ -130,6 +131,7 @@ class KelaskuViewModel @Inject constructor(
                     namaDosen = namaDosen.trim(),
                     semester = semester.trim(),
                     iconName = iconName,
+                    logoUri = logoUri,
                     warnaLabel = warnaLabel,
                     isAktif = true
                 )

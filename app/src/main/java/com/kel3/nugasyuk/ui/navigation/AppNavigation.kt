@@ -19,15 +19,33 @@ import androidx.navigation.navArgument
 import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
 import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
 import com.kel3.nugasyuk.ui.screens.beranda.BerandaScreen
+import com.kel3.nugasyuk.ui.screens.fokus.FokusScreen
+import com.kel3.nugasyuk.ui.screens.kelasku.CatatanDetailScreen
+import com.kel3.nugasyuk.ui.screens.kelasku.CatatanEditorScreen
 import com.kel3.nugasyuk.ui.screens.kelasku.DetailKelasScreen
 import com.kel3.nugasyuk.ui.screens.kelasku.KelaskuScreen
+import com.kel3.nugasyuk.ui.screens.notifikasi.NotifikasiScreen
+import com.kel3.nugasyuk.ui.screens.riwayat.RiwayatScreen
 
 sealed class Screen(val route: String) {
     data object Login : Screen("login")
     data object Register : Screen("register")
     data object Main : Screen("main")
+    data object Notifikasi : Screen("notifikasi")
     data object DetailKelas : Screen("detail_kelas/{kelasId}") {
         fun createRoute(kelasId: Int) = "detail_kelas/$kelasId"
+    }
+    data object CatatanDetail : Screen("catatan_detail/{kelasId}/{catatanId}") {
+        fun createRoute(kelasId: Int, catatanId: Int) = "catatan_detail/$kelasId/$catatanId"
+    }
+    data object CatatanEditor : Screen("catatan_editor/{kelasId}?catatanId={catatanId}") {
+        fun createRoute(kelasId: Int, catatanId: Int? = null): String {
+            return if (catatanId != null) {
+                "catatan_editor/$kelasId?catatanId=$catatanId"
+            } else {
+                "catatan_editor/$kelasId?catatanId=-1"
+            }
+        }
     }
 }
 
@@ -48,6 +66,7 @@ enum class BottomNavItem(
 fun AppNavigation(isLoggedIn: Boolean) {
     val rootNavController = rememberNavController()
     val startDestination = if (isLoggedIn) Screen.Main.route else Screen.Login.route
+    var pendingBottomTabRoute by remember { mutableStateOf<String?>(null) }
 
     NavHost(
         navController = rootNavController,
@@ -77,8 +96,19 @@ fun AppNavigation(isLoggedIn: Boolean) {
 
         composable(Screen.Main.route) {
             MainScaffold(
+                pendingTabRoute = pendingBottomTabRoute,
+                onPendingTabConsumed = { pendingBottomTabRoute = null },
                 onNavigateToDetailKelas = { kelasId ->
                     rootNavController.navigate(Screen.DetailKelas.createRoute(kelasId))
+                },
+                onOpenNotifikasi = {
+                    rootNavController.navigate(Screen.Notifikasi.route)
+                },
+                onOpenCatatanDetail = { kelasId, catatanId ->
+                    rootNavController.navigate(Screen.CatatanDetail.createRoute(kelasId, catatanId))
+                },
+                onOpenCatatanEditor = { kelasId, catatanId ->
+                    rootNavController.navigate(Screen.CatatanEditor.createRoute(kelasId, catatanId))
                 },
                 onLogout = {
                     rootNavController.navigate(Screen.Login.route) {
@@ -88,18 +118,72 @@ fun AppNavigation(isLoggedIn: Boolean) {
             )
         }
 
+        composable(Screen.Notifikasi.route) {
+            NotifikasiScreen(
+                onBack = { rootNavController.popBackStack() },
+                onNavigateToDetailKelas = { kelasId ->
+                    rootNavController.navigate(Screen.DetailKelas.createRoute(kelasId))
+                },
+                onNavigateToRiwayat = {
+                    pendingBottomTabRoute = BottomNavItem.Riwayat.route
+                    rootNavController.popBackStack()
+                }
+            )
+        }
+
         composable(
             route = Screen.DetailKelas.route,
             arguments = listOf(navArgument("kelasId") { type = NavType.IntType })
         ) {
-            DetailKelasScreen(onBack = { rootNavController.popBackStack() })
+            DetailKelasScreen(
+                onBack = { rootNavController.popBackStack() },
+                onOpenCatatanDetail = { kelasId, catatanId ->
+                    rootNavController.navigate(Screen.CatatanDetail.createRoute(kelasId, catatanId))
+                },
+                onOpenCatatanEditor = { kelasId, catatanId ->
+                    rootNavController.navigate(Screen.CatatanEditor.createRoute(kelasId, catatanId))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.CatatanDetail.route,
+            arguments = listOf(
+                navArgument("kelasId") { type = NavType.IntType },
+                navArgument("catatanId") { type = NavType.IntType }
+            )
+        ) {
+            CatatanDetailScreen(
+                onBack = { rootNavController.popBackStack() },
+                onEditCatatan = { kelasId, catatanId ->
+                    rootNavController.navigate(Screen.CatatanEditor.createRoute(kelasId, catatanId))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.CatatanEditor.route,
+            arguments = listOf(
+                navArgument("kelasId") { type = NavType.IntType },
+                navArgument("catatanId") {
+                    type = NavType.IntType
+                    defaultValue = -1
+                }
+            )
+        ) {
+            CatatanEditorScreen(onBack = { rootNavController.popBackStack() })
         }
     }
 }
 
 @Composable
 fun MainScaffold(
+    pendingTabRoute: String?,
+    onPendingTabConsumed: () -> Unit,
     onNavigateToDetailKelas: (Int) -> Unit,
+    onOpenNotifikasi: () -> Unit,
+    onOpenCatatanDetail: (kelasId: Int, catatanId: Int) -> Unit,
+    onOpenCatatanEditor: (kelasId: Int, catatanId: Int?) -> Unit,
     onLogout: () -> Unit
 ) {
     val bottomNavController = rememberNavController()
@@ -114,6 +198,13 @@ fun MainScaffold(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(pendingTabRoute) {
+        if (pendingTabRoute != null) {
+            navigateToTab(pendingTabRoute)
+            onPendingTabConsumed()
         }
     }
 
@@ -162,7 +253,9 @@ fun MainScaffold(
                     onTambahKelas = {
                         openAddKelasTrigger = true
                         navigateToTab(BottomNavItem.Kelasku.route)
-                    }
+                    },
+                    onNavigateToDetailKelas = onNavigateToDetailKelas,
+                    onOpenNotifikasi = onOpenNotifikasi
                 )
             }
             composable(BottomNavItem.Kelasku.route) {
@@ -173,10 +266,15 @@ fun MainScaffold(
                 )
             }
             composable(BottomNavItem.Fokus.route) {
-                PlaceholderScreen("Halaman Fokus Pomodoro (Dikerjakan Rahman)")
+                FokusScreen(
+                    onOpenCatatanDetail = onOpenCatatanDetail,
+                    onOpenCatatanEditor = onOpenCatatanEditor
+                )
             }
             composable(BottomNavItem.Riwayat.route) {
-                PlaceholderScreen("Halaman Riwayat & Statistik (Dikerjakan Naufal)")
+                RiwayatScreen(
+                    onNavigateToDetailKelas = onNavigateToDetailKelas
+                )
             }
             composable(BottomNavItem.Profil.route) {
                 PlaceholderScreen("Halaman Profil & Pengaturan (Dikerjakan Rahman)")

@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
@@ -17,23 +19,43 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kel3.nugasyuk.data.local.entity.CatatanEntity
 import com.kel3.nugasyuk.data.local.entity.TugasEntity
 import com.kel3.nugasyuk.ui.components.KelasColorOption
-import com.kel3.nugasyuk.ui.components.KelasIconOption
+import com.kel3.nugasyuk.ui.components.KelasLogoBox
 import com.kel3.nugasyuk.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
+
+private data class PendingEditKelasData(
+    val semester: String,
+    val namaKelas: String,
+    val namaDosen: String,
+    val iconName: String,
+    val logoUri: String?,
+    val warnaLabel: String
+)
+
+private data class PendingEditTugasData(
+    val existing: TugasEntity,
+    val judul: String,
+    val deskripsi: String,
+    val prioritas: String,
+    val deadline: Long
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailKelasScreen(
     onBack: () -> Unit,
+    onOpenCatatanDetail: (kelasId: Int, catatanId: Int) -> Unit,
+    onOpenCatatanEditor: (kelasId: Int, catatanId: Int?) -> Unit,
     viewModel: DetailKelasViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -43,34 +65,162 @@ fun DetailKelasScreen(
         if (state.isDeleted) onBack()
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Daftar Tugas, 1 = Catatan
+    var selectedTab by remember { mutableIntStateOf(0) }
     var showMenu by remember { mutableStateOf(false) }
-    var showTambahTugasDialog by remember { mutableStateOf(false) }
-    var editingCatatan by remember { mutableStateOf<Pair<Boolean, CatatanEntity?>>(false to null) }
 
-    if (showTambahTugasDialog) {
-        TambahTugasDialog(
-            onDismiss = { showTambahTugasDialog = false },
-            onSave = { judul, desc, prio, deadline ->
-                viewModel.tambahTugas(judul, desc, prio, deadline)
-                showTambahTugasDialog = false
+    var showEditKelasSheet by remember { mutableStateOf(false) }
+    var pendingEditKelas by remember { mutableStateOf<PendingEditKelasData?>(null) }
+    var showConfirmToggleStatusKelas by remember { mutableStateOf(false) }
+    var showConfirmDeleteKelas by remember { mutableStateOf(false) }
+
+    var tugasFormTarget by remember { mutableStateOf<Pair<Boolean, TugasEntity?>>(false to null) }
+    var pendingEditTugas by remember { mutableStateOf<PendingEditTugasData?>(null) }
+    var tugasToDelete by remember { mutableStateOf<TugasEntity?>(null) }
+    var catatanToDelete by remember { mutableStateOf<CatatanEntity?>(null) }
+
+    if (showEditKelasSheet && kelas != null) {
+        KelasFormBottomSheet(
+            existingKelas = kelas,
+            isDark = state.isDarkMode,
+            onDismiss = { showEditKelasSheet = false },
+            onSave = { sem, nama, dosen, icon, logoUri, warna ->
+                showEditKelasSheet = false
+                pendingEditKelas = PendingEditKelasData(sem, nama, dosen, icon, logoUri, warna)
             }
         )
     }
 
-    if (editingCatatan.first) {
-        CatatanDialog(
-            existing = editingCatatan.second,
-            onDismiss = { editingCatatan = false to null },
-            onSave = { judul, isi ->
-                viewModel.simpanCatatan(editingCatatan.second, judul, isi)
-                editingCatatan = false to null
+    pendingEditKelas?.let { data ->
+        AlertDialog(
+            onDismissRequest = { pendingEditKelas = null },
+            title = { Text("Simpan Perubahan Kelas?", fontWeight = FontWeight.Bold) },
+            text = { Text("Perubahan pada informasi mata kuliah \"${data.namaKelas}\" akan diperbarui.") },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.updateKelas(
+                        data.semester,
+                        data.namaKelas,
+                        data.namaDosen,
+                        data.iconName,
+                        data.logoUri,
+                        data.warnaLabel
+                    )
+                    pendingEditKelas = null
+                }) { Text("Ya, Simpan") }
             },
-            onDelete = editingCatatan.second?.let { cat ->
-                {
-                    viewModel.hapusCatatan(cat)
-                    editingCatatan = false to null
+            dismissButton = {
+                TextButton(onClick = { pendingEditKelas = null }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showConfirmToggleStatusKelas && kelas != null) {
+        val nextStatusText = if (kelas.isAktif) "Selesai" else "Aktif"
+        AlertDialog(
+            onDismissRequest = { showConfirmToggleStatusKelas = false },
+            title = { Text("Ubah Status Kelas?", fontWeight = FontWeight.Bold) },
+            text = { Text("Apakah Anda yakin ingin mengubah status kelas \"${kelas.namaKelas}\" menjadi $nextStatusText?") },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.toggleStatusKelas()
+                    showConfirmToggleStatusKelas = false
+                }) { Text("Ya, Ubah") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmToggleStatusKelas = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showConfirmDeleteKelas && kelas != null) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDeleteKelas = false },
+            title = { Text("Hapus Kelas?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+            text = { Text("Kelas \"${kelas.namaKelas}\" beserta seluruh tugas dan catatannya akan dihapus permanen.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDeleteKelas = false
+                        viewModel.hapusKelas()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Hapus Permanen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDeleteKelas = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (tugasFormTarget.first) {
+        TugasFormDialog(
+            existing = tugasFormTarget.second,
+            onDismiss = { tugasFormTarget = false to null },
+            onSave = { judul, desc, prio, deadline ->
+                val existingTugas = tugasFormTarget.second
+                tugasFormTarget = false to null
+                if (existingTugas == null) {
+                    viewModel.tambahTugas(judul, desc, prio, deadline)
+                } else {
+                    pendingEditTugas = PendingEditTugasData(existingTugas, judul, desc, prio, deadline)
                 }
+            }
+        )
+    }
+
+    pendingEditTugas?.let { data ->
+        AlertDialog(
+            onDismissRequest = { pendingEditTugas = null },
+            title = { Text("Simpan Perubahan Tugas?", fontWeight = FontWeight.Bold) },
+            text = { Text("Apakah Anda yakin ingin memperbarui tugas \"${data.judul}\"?") },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.editTugas(data.existing, data.judul, data.deskripsi, data.prioritas, data.deadline)
+                    pendingEditTugas = null
+                }) { Text("Ya, Simpan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingEditTugas = null }) { Text("Batal") }
+            }
+        )
+    }
+
+    tugasToDelete?.let { tugas ->
+        AlertDialog(
+            onDismissRequest = { tugasToDelete = null },
+            title = { Text("Hapus Tugas?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+            text = { Text("Tugas \"${tugas.judulTugas}\" akan dihapus permanen.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.hapusTugas(tugas)
+                        tugasToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { tugasToDelete = null }) { Text("Batal") }
+            }
+        )
+    }
+
+    catatanToDelete?.let { catatan ->
+        AlertDialog(
+            onDismissRequest = { catatanToDelete = null },
+            title = { Text("Hapus Catatan?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error) },
+            text = { Text("Catatan \"${catatan.judulCatatan}\" akan dihapus permanen.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.hapusCatatan(catatan)
+                        catatanToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { catatanToDelete = null }) { Text("Batal") }
             }
         )
     }
@@ -115,19 +265,43 @@ fun DetailKelasScreen(
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        text = { Text("Edit Kelas") },
+                        onClick = {
+                            showMenu = false
+                            showEditKelasSheet = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (kelas?.isAktif == true) Icons.Outlined.CheckCircle else Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         text = {
                             Text(if (kelas?.isAktif == true) "Tandai Kelas Selesai" else "Aktifkan Kembali")
                         },
                         onClick = {
-                            viewModel.toggleStatusKelas()
                             showMenu = false
+                            showConfirmToggleStatusKelas = true
                         }
                     )
+                    HorizontalDivider()
                     DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         text = { Text("Hapus Kelas", color = MaterialTheme.colorScheme.error) },
                         onClick = {
                             showMenu = false
-                            viewModel.hapusKelas()
+                            showConfirmDeleteKelas = true
                         }
                     )
                 }
@@ -136,36 +310,74 @@ fun DetailKelasScreen(
 
         // INFO HEADER KELAS
         if (kelas != null) {
-            val (accent, bg) = KelasColorOption.getStyle(kelas.warnaLabel, state.isDarkMode)
+            val statusLabel = if (kelas.isAktif) "Aktif" else "Selesai"
+            val statusColor = if (kelas.isAktif) LabelGreen else LabelBlue
+            val statusBg = if (kelas.isAktif) {
+                if (state.isDarkMode) LabelGreen.copy(alpha = 0.22f) else LabelGreenBg
+            } else {
+                if (state.isDarkMode) LabelBlue.copy(alpha = 0.22f) else LabelBlueBg
+            }
+
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(bg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = KelasIconOption.fromKey(kelas.iconName),
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
+                    KelasLogoBox(
+                        iconName = kelas.iconName,
+                        logoUri = kelas.logoUri,
+                        warnaLabel = kelas.warnaLabel,
+                        isDark = state.isDarkMode,
+                        boxSize = 54.dp,
+                        iconSize = 26.dp,
+                        cornerRadius = 14.dp
+                    )
                     Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = kelas.namaKelas,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = kelas.namaKelas,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(shape = CircleShape, color = statusBg) {
+                                Text(
+                                    text = "($statusLabel)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = kelas.namaDosen,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(2.dp))
+
                         Text(
                             text = kelas.semester,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -177,20 +389,11 @@ fun DetailKelasScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Outlined.Person,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = kelas.namaDosen,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "Progres Penyelesaian Tugas",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(
                         text = "${state.progressPercent}% Tuntas",
                         fontSize = 13.sp,
@@ -199,7 +402,7 @@ fun DetailKelasScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 LinearProgressIndicator(
                     progress = { state.progressPercent / 100f },
@@ -215,7 +418,7 @@ fun DetailKelasScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // TAB SELECTOR (Daftar Tugas | Catatan)
+        // TAB SELECTOR
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = MaterialTheme.colorScheme.background,
@@ -248,18 +451,22 @@ fun DetailKelasScreen(
             DaftarTugasTabContent(
                 tugasList = state.tugasList,
                 isDark = state.isDarkMode,
-                onTambahTugas = { showTambahTugasDialog = true },
+                onTambahTugas = { tugasFormTarget = true to null },
+                onEditTugas = { tugasFormTarget = true to it },
                 onToggleTugas = viewModel::toggleTugasSelesai,
-                onDeleteTugas = viewModel::hapusTugas
+                onRequestDeleteTugas = { tugasToDelete = it }
             )
         } else {
             val (accent, bg) = KelasColorOption.getStyle(kelas?.warnaLabel ?: "BLUE", state.isDarkMode)
+            val currentKelasId = kelas?.id ?: 0
             CatatanTabContent(
                 catatanList = state.catatanList,
                 accentColor = accent,
                 bgColor = bg,
-                onTambahCatatan = { editingCatatan = true to null },
-                onEditCatatan = { editingCatatan = true to it }
+                onTambahCatatan = { onOpenCatatanEditor(currentKelasId, null) },
+                onViewCatatan = { onOpenCatatanDetail(currentKelasId, it.id) },
+                onEditCatatan = { onOpenCatatanEditor(currentKelasId, it.id) },
+                onRequestDeleteCatatan = { catatanToDelete = it }
             )
         }
     }
@@ -270,10 +477,11 @@ private fun DaftarTugasTabContent(
     tugasList: List<TugasEntity>,
     isDark: Boolean,
     onTambahTugas: () -> Unit,
+    onEditTugas: (TugasEntity) -> Unit,
     onToggleTugas: (TugasEntity) -> Unit,
-    onDeleteTugas: (TugasEntity) -> Unit
+    onRequestDeleteTugas: (TugasEntity) -> Unit
 ) {
-    var filterIndex by remember { mutableIntStateOf(0) } // 0 = Semua, 1 = Belum, 2 = Selesai
+    var filterIndex by remember { mutableIntStateOf(0) }
     val belumList = tugasList.filter { !it.isSelesai }
     val selesaiList = tugasList.filter { it.isSelesai }
 
@@ -315,7 +523,6 @@ private fun DaftarTugasTabContent(
             }
         }
 
-        // CHIP FILTER: Semua | Belum | Selesai
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val chips = listOf(
@@ -360,7 +567,8 @@ private fun DaftarTugasTabContent(
                     tugas = tugas,
                     isDark = isDark,
                     onToggle = { onToggleTugas(tugas) },
-                    onDelete = { onDeleteTugas(tugas) }
+                    onEdit = { onEditTugas(tugas) },
+                    onDelete = { onRequestDeleteTugas(tugas) }
                 )
             }
         }
@@ -382,10 +590,10 @@ private fun TugasDetailCard(
     tugas: TugasEntity,
     isDark: Boolean,
     onToggle: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
-    val dateOnlyFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")) }
 
     val (badgeText, badgeColor, badgeBg) = if (tugas.isSelesai) {
         Triple(
@@ -402,6 +610,7 @@ private fun TugasDetailCard(
     }
 
     Surface(
+        onClick = onEdit,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -437,45 +646,64 @@ private fun TugasDetailCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                // Badge Status/Prioritas
+                Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
+                    Text(
+                        text = badgeText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Informasi Tanggal & Jam (1 baris rapi)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
-                        Text(
-                            text = badgeText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
                     Icon(
-                        imageVector = Icons.Outlined.CalendarToday,
+                        imageVector = if (tugas.isSelesai) Icons.Outlined.CheckCircleOutline else Icons.Outlined.CalendarToday,
                         contentDescription = null,
-                        tint = if (!tugas.isSelesai && tugas.prioritas == "HIGH") LabelRed
+                        tint = if (tugas.isSelesai) LabelGreen
+                        else if (tugas.prioritas == "HIGH") LabelRed
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = if (tugas.isSelesai) {
-                            "Dikumpulkan ${dateOnlyFmt.format(Date(tugas.completedTimestamp ?: System.currentTimeMillis()))}"
+                            "Dikumpulkan ${dateFmt.format(Date(tugas.completedTimestamp ?: System.currentTimeMillis()))}"
                         } else {
-                            dateFmt.format(Date(tugas.deadlineTimestamp))
+                            "Tenggat: ${dateFmt.format(Date(tugas.deadlineTimestamp))}"
                         },
                         fontSize = 11.sp,
-                        color = if (!tugas.isSelesai && tugas.prioritas == "HIGH") LabelRed
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (tugas.isSelesai) LabelGreen
+                        else if (tugas.prioritas == "HIGH") LabelRed
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    Icons.Outlined.DeleteOutline,
-                    contentDescription = "Hapus Tugas",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            Row {
+                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Outlined.Edit,
+                        contentDescription = "Edit Tugas",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        contentDescription = "Hapus Tugas",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -487,9 +715,11 @@ private fun CatatanTabContent(
     accentColor: Color,
     bgColor: Color,
     onTambahCatatan: () -> Unit,
-    onEditCatatan: (CatatanEntity) -> Unit
+    onViewCatatan: (CatatanEntity) -> Unit,
+    onEditCatatan: (CatatanEntity) -> Unit,
+    onRequestDeleteCatatan: (CatatanEntity) -> Unit
 ) {
-    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")) }
+    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -541,8 +771,11 @@ private fun CatatanTabContent(
             }
         } else {
             items(catatanList, key = { it.id }) { catatan ->
+                val imgCount = catatan.imageUris.split("|").count { it.isNotBlank() }
+                val fileCount = catatan.fileAttachments.split("|").count { it.isNotBlank() }
+
                 Surface(
-                    onClick = { onEditCatatan(catatan) },
+                    onClick = { onViewCatatan(catatan) },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -577,34 +810,83 @@ private fun CatatanTabContent(
                                     text = catatan.judulCatatan,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            Icon(
-                                Icons.Outlined.Edit,
-                                contentDescription = "Edit Catatan",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                            Row {
+                                IconButton(
+                                    onClick = { onEditCatatan(catatan) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Edit,
+                                        contentDescription = "Edit Catatan",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                IconButton(
+                                    onClick = { onRequestDeleteCatatan(catatan) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Hapus Catatan",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (catatan.isiCatatan.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = catatan.isiCatatan,
+                                fontSize = 13.sp,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 19.sp
                             )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(
-                            text = catatan.isiCatatan,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 19.sp
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dateFmt.format(Date(catatan.updatedAt)),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = accentColor
+                            )
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = dateFmt.format(Date(catatan.createdAt)),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = accentColor
-                        )
+                            if (imgCount > 0 || fileCount > 0) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (imgCount > 0) {
+                                        Text(
+                                            text = "🖼 $imgCount foto",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (fileCount > 0) {
+                                        Text(
+                                            text = "📎 $fileCount file",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -612,21 +894,107 @@ private fun CatatanTabContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TambahTugasDialog(
+private fun TugasFormDialog(
+    existing: TugasEntity?,
     onDismiss: () -> Unit,
     onSave: (String, String, String, Long) -> Unit
 ) {
-    var judul by remember { mutableStateOf("") }
-    var deskripsi by remember { mutableStateOf("") }
-    var prioritas by remember { mutableStateOf("HIGH") }
-    var hariKeDepan by remember { mutableIntStateOf(1) }
+    val isEdit = existing != null
+    var judul by remember { mutableStateOf(existing?.judulTugas ?: "") }
+    var deskripsi by remember { mutableStateOf(existing?.deskripsi ?: "") }
+    var prioritas by remember { mutableStateOf(existing?.prioritas ?: "HIGH") }
+
+    val initialCal = remember(existing) {
+        Calendar.getInstance().apply {
+            if (existing != null) {
+                timeInMillis = existing.deadlineTimestamp
+            } else {
+                add(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+            }
+        }
+    }
+
+    var selectedDeadlineMillis by remember { mutableLongStateOf(initialCal.timeInMillis) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val fullDateFmt = remember { SimpleDateFormat("EEEE, dd MMM yyyy • HH:mm", Locale("id", "ID")) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDeadlineMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pickedDateUtc = datePickerState.selectedDateMillis
+                    if (pickedDateUtc != null) {
+                        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                            timeInMillis = pickedDateUtc
+                        }
+                        val localCal = Calendar.getInstance().apply {
+                            timeInMillis = selectedDeadlineMillis
+                            set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                            set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                            set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+                        }
+                        selectedDeadlineMillis = localCal.timeInMillis
+                    }
+                    showDatePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val currentCal = Calendar.getInstance().apply { timeInMillis = selectedDeadlineMillis }
+        val timePickerState = rememberTimePickerState(
+            initialHour = currentCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = currentCal.get(Calendar.MINUTE),
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Pilih Jam Tenggat", fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updatedCal = Calendar.getInstance().apply {
+                        timeInMillis = selectedDeadlineMillis
+                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                        set(Calendar.MINUTE, timePickerState.minute)
+                    }
+                    selectedDeadlineMillis = updatedCal.timeInMillis
+                    showTimePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Batal") }
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Tugas Baru", fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                text = if (isEdit) "Edit Tugas" else "Tambah Tugas Baru",
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = judul,
                     onValueChange = { judul = it },
@@ -638,26 +1006,103 @@ private fun TambahTugasDialog(
                     value = deskripsi,
                     onValueChange = { deskripsi = it },
                     label = { Text("Deskripsi / Modul (Opsional)") },
-                    singleLine = true,
+                    minLines = 2,
+                    maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
+
                 Text("Prioritas", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf("HIGH", "MEDIUM", "LOW").forEach { prio ->
                         FilterChip(
                             selected = prioritas == prio,
                             onClick = { prioritas = prio },
-                            label = { Text(prio, fontSize = 11.sp) }
+                            label = { Text(prio, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
-                Text("Tenggat Waktu", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(0 to "Hari Ini", 1 to "H-1", 3 to "3 Hari", 7 to "7 Hari").forEach { (days, lbl) ->
-                        FilterChip(
-                            selected = hariKeDepan == days,
-                            onClick = { hariKeDepan = days },
-                            label = { Text(lbl, fontSize = 11.sp) }
+
+                // 1. Pilihan Tanggal & Jam
+                Text("Tenggat Waktu (Tanggal & Jam)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1.2f)
+                    ) {
+                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Tanggal", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Jam", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    }
+                }
+
+                // 2. Opsi Cepat (1 Baris Rapi)
+                Text("Opsi Cepat:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(0 to "Hari ini", 1 to "Besok", 3 to "+3 hari", 7 to "+7 hari").forEach { (days, lbl) ->
+                        Surface(
+                            onClick = {
+                                val cal = Calendar.getInstance().apply {
+                                    add(Calendar.DAY_OF_MONTH, days)
+                                    set(Calendar.HOUR_OF_DAY, 23)
+                                    set(Calendar.MINUTE, 59)
+                                }
+                                selectedDeadlineMillis = cal.timeInMillis
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = lbl,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 3. Informasi Tenggat Waktu Terpilih
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(
+                            text = "Tenggat Waktu Terpilih:",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = fullDateFmt.format(Date(selectedDeadlineMillis)),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -665,75 +1110,14 @@ private fun TambahTugasDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    val deadline = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(hariKeDepan.toLong())
-                    onSave(judul, deskripsi, prioritas, deadline)
-                },
+                onClick = { onSave(judul, deskripsi, prioritas, selectedDeadlineMillis) },
                 enabled = judul.isNotBlank()
             ) {
-                Text("Simpan")
+                Text(if (isEdit) "Simpan" else "Tambah")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Batal") }
-        }
-    )
-}
-
-@Composable
-private fun CatatanDialog(
-    existing: CatatanEntity?,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
-    onDelete: (() -> Unit)?
-) {
-    var judul by remember { mutableStateOf(existing?.judulCatatan ?: "") }
-    var isi by remember { mutableStateOf(existing?.isiCatatan ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                if (existing == null) "Tambah Catatan" else "Edit Catatan",
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = judul,
-                    onValueChange = { judul = it },
-                    label = { Text("Judul Catatan") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = isi,
-                    onValueChange = { isi = it },
-                    label = { Text("Isi Ringkasan Materi") },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(judul, isi) },
-                enabled = judul.isNotBlank() && isi.isNotBlank()
-            ) {
-                Text("Simpan")
-            }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) {
-                    TextButton(onClick = onDelete) {
-                        Text("Hapus", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                TextButton(onClick = onDismiss) { Text("Batal") }
-            }
         }
     )
 }

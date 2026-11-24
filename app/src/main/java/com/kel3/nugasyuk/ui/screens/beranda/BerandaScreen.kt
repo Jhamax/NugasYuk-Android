@@ -25,9 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.kel3.nugasyuk.data.local.entity.TugasEntity
 import com.kel3.nugasyuk.ui.components.KelasColorOption
-import com.kel3.nugasyuk.ui.components.KelasIconOption
+import com.kel3.nugasyuk.ui.components.KelasLogoBox
 import com.kel3.nugasyuk.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -38,6 +37,8 @@ fun BerandaScreen(
     onNavigateToFokus: () -> Unit,
     onNavigateToKelasku: () -> Unit,
     onTambahKelas: () -> Unit,
+    onNavigateToDetailKelas: (Int) -> Unit,
+    onOpenNotifikasi: () -> Unit,
     viewModel: BerandaViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -49,12 +50,14 @@ fun BerandaScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // 1. HEADER & TOMBOL GANTI TEMA
+        // 1. HEADER & TOMBOL GANTI TEMA & NOTIFIKASI
         item {
             HeaderSection(
                 namaUser = state.namaUser,
                 isDarkMode = state.isDarkMode,
-                onToggleTheme = { viewModel.toggleDarkMode() }
+                unreadNotifCount = state.unreadNotifCount,
+                onToggleTheme = { viewModel.toggleDarkMode() },
+                onOpenNotifikasi = onOpenNotifikasi
             )
         }
 
@@ -120,11 +123,12 @@ fun BerandaScreen(
                 )
             }
         } else {
-            items(state.deadlineMendesak, key = { it.id }) { tugas ->
+            items(state.deadlineMendesak, key = { it.tugas.id }) { item ->
                 DeadlineItemCard(
-                    tugas = tugas,
+                    item = item,
                     isDark = state.isDarkMode,
-                    onCheckedChange = { viewModel.toggleTugasSelesai(tugas) }
+                    onCardClick = { onNavigateToDetailKelas(item.tugas.kelasId) },
+                    onCheckedChange = { viewModel.toggleTugasSelesai(item.tugas) }
                 )
             }
         }
@@ -135,7 +139,9 @@ fun BerandaScreen(
 private fun HeaderSection(
     namaUser: String,
     isDarkMode: Boolean,
-    onToggleTheme: () -> Unit
+    unreadNotifCount: Int,
+    onToggleTheme: () -> Unit,
+    onOpenNotifikasi: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -199,17 +205,31 @@ private fun HeaderSection(
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(
-                onClick = { /* TODO: Buka Notifikasi */ },
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notifikasi",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+
+            Box {
+                IconButton(
+                    onClick = onOpenNotifikasi,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = "Notifikasi",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (unreadNotifCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(LabelRed)
+                    )
+                }
             }
         }
     }
@@ -232,7 +252,6 @@ private fun QuickActionSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Tombol Mulai Fokus (Teal Solid)
             Surface(
                 onClick = onMulaiFokus,
                 shape = RoundedCornerShape(16.dp),
@@ -273,7 +292,6 @@ private fun QuickActionSection(
                 }
             }
 
-            // Tombol Tambah Kelas (Outlined Surface)
             Surface(
                 onClick = onTambahKelas,
                 shape = RoundedCornerShape(16.dp),
@@ -310,7 +328,7 @@ private fun QuickActionSection(
 }
 
 @Composable
-private fun MiniCalendarSection(tugasList: List<TugasEntity>) {
+private fun MiniCalendarSection(tugasList: List<DeadlineTugasUiModel>) {
     val calendar = remember { Calendar.getInstance() }
     val todayDayOfYear = calendar.get(Calendar.DAY_OF_YEAR)
     val monthYearText = remember {
@@ -363,8 +381,8 @@ private fun MiniCalendarSection(tugasList: List<TugasEntity>) {
             ) {
                 weekDays.forEachIndexed { index, dayCal ->
                     val isToday = dayCal.get(Calendar.DAY_OF_YEAR) == todayDayOfYear
-                    val hasDeadline = tugasList.any { tugas ->
-                        val tCal = Calendar.getInstance().apply { timeInMillis = tugas.deadlineTimestamp }
+                    val hasDeadline = tugasList.any { item ->
+                        val tCal = Calendar.getInstance().apply { timeInMillis = item.tugas.deadlineTimestamp }
                         tCal.get(Calendar.DAY_OF_YEAR) == dayCal.get(Calendar.DAY_OF_YEAR)
                     }
 
@@ -515,7 +533,6 @@ private fun DaftarKelaskuSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
-                    // Jika kosong, arahkan langsung ke Tambah Kelas; jika sudah ada, buka Halaman Kelasku
                     if (daftarKelas.isEmpty()) onTambahKelas() else onLihatSemua()
                 },
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -557,8 +574,7 @@ private fun KelasHomeCard(
     isDark: Boolean,
     onClick: () -> Unit
 ) {
-    val (accentColor, bgColor) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
-    val iconVector = KelasIconOption.fromKey(item.kelas.iconName)
+    val (accentColor, _) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
 
     Surface(
         onClick = onClick,
@@ -568,20 +584,15 @@ private fun KelasHomeCard(
         modifier = Modifier.width(185.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(bgColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = iconVector,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            KelasLogoBox(
+                iconName = item.kelas.iconName,
+                logoUri = item.kelas.logoUri,
+                warnaLabel = item.kelas.warnaLabel,
+                isDark = isDark,
+                boxSize = 38.dp,
+                iconSize = 20.dp,
+                cornerRadius = 10.dp
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -635,10 +646,12 @@ private fun KelasHomeCard(
 
 @Composable
 private fun DeadlineItemCard(
-    tugas: TugasEntity,
+    item: DeadlineTugasUiModel,
     isDark: Boolean,
+    onCardClick: () -> Unit,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val tugas = item.tugas
     val diffMillis = tugas.deadlineTimestamp - System.currentTimeMillis()
     val diffDays = TimeUnit.MILLISECONDS.toDays(diffMillis)
     val isUrgent = diffDays <= 1 || tugas.prioritas == "HIGH"
@@ -646,7 +659,7 @@ private fun DeadlineItemCard(
     val statusText = when {
         diffDays < 0 -> "Terlewat"
         diffDays == 0L -> "Hari Ini"
-        else -> "Tuntas: H-$diffDays"
+        else -> "Tenggat: H-$diffDays"
     }
 
     val badgeColor = if (isUrgent) LabelRed else LabelYellow
@@ -657,6 +670,7 @@ private fun DeadlineItemCard(
     }
 
     Surface(
+        onClick = onCardClick,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -687,7 +701,18 @@ private fun DeadlineItemCard(
                     text = tugas.judulTugas,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = item.namaKelas,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

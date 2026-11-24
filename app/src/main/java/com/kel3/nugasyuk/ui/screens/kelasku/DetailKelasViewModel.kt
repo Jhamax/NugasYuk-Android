@@ -8,6 +8,7 @@ import com.kel3.nugasyuk.data.local.entity.CatatanEntity
 import com.kel3.nugasyuk.data.local.entity.KelasEntity
 import com.kel3.nugasyuk.data.local.entity.TugasEntity
 import com.kel3.nugasyuk.data.preferences.SessionManager
+import com.kel3.nugasyuk.notification.TaskNotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ data class DetailKelasUiState(
 class DetailKelasViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val produktifDao: ProduktifDao,
+    private val taskNotificationHelper: TaskNotificationHelper,
     sessionManager: SessionManager
 ) : ViewModel() {
 
@@ -51,56 +53,93 @@ class DetailKelasViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DetailKelasUiState())
 
-    fun tambahTugas(judul: String, deskripsi: String, prioritas: String, deadlineMillis: Long) {
-        val uid = uiState.value.kelas?.userId ?: return
-        if (judul.isBlank()) return
+    fun updateKelas(
+        semester: String,
+        namaKelas: String,
+        namaDosen: String,
+        iconName: String,
+        logoUri: String?,
+        warnaLabel: String
+    ) {
+        val current = uiState.value.kelas ?: return
+        if (namaKelas.isBlank() || namaDosen.isBlank()) return
         viewModelScope.launch {
-            produktifDao.insertTugas(
-                TugasEntity(
-                    userId = uid,
-                    kelasId = kelasId,
-                    judulTugas = judul.trim(),
-                    deskripsi = deskripsi.trim(),
-                    prioritas = prioritas,
-                    deadlineTimestamp = deadlineMillis
+            produktifDao.updateKelas(
+                current.copy(
+                    semester = semester.trim(),
+                    namaKelas = namaKelas.trim(),
+                    namaDosen = namaDosen.trim(),
+                    iconName = iconName,
+                    logoUri = logoUri,
+                    warnaLabel = warnaLabel
                 )
             )
+        }
+    }
+
+    fun tambahTugas(judul: String, deskripsi: String, prioritas: String, deadlineMillis: Long) {
+        val kelas = uiState.value.kelas ?: return
+        if (judul.isBlank()) return
+        viewModelScope.launch {
+            val newTugas = TugasEntity(
+                userId = kelas.userId,
+                kelasId = kelasId,
+                judulTugas = judul.trim(),
+                deskripsi = deskripsi.trim(),
+                prioritas = prioritas,
+                deadlineTimestamp = deadlineMillis
+            )
+            val generatedId = produktifDao.insertTugas(newTugas).toInt()
+            taskNotificationHelper.scheduleTaskReminders(
+                tugas = newTugas.copy(id = generatedId),
+                namaKelas = kelas.namaKelas
+            )
+        }
+    }
+
+    fun editTugas(
+        existing: TugasEntity,
+        judul: String,
+        deskripsi: String,
+        prioritas: String,
+        deadlineMillis: Long
+    ) {
+        val namaKelas = uiState.value.kelas?.namaKelas ?: "Mata Kuliah"
+        if (judul.isBlank()) return
+        viewModelScope.launch {
+            val updated = existing.copy(
+                judulTugas = judul.trim(),
+                deskripsi = deskripsi.trim(),
+                prioritas = prioritas,
+                deadlineTimestamp = deadlineMillis
+            )
+            produktifDao.updateTugas(updated)
+            taskNotificationHelper.scheduleTaskReminders(updated, namaKelas)
         }
     }
 
     fun toggleTugasSelesai(tugas: TugasEntity) {
+        val namaKelas = uiState.value.kelas?.namaKelas ?: "Mata Kuliah"
         viewModelScope.launch {
             val next = !tugas.isSelesai
+            val completedAt = if (next) System.currentTimeMillis() else null
             produktifDao.updateStatusTugas(
                 tugasId = tugas.id,
                 isSelesai = next,
-                completedAt = if (next) System.currentTimeMillis() else null
+                completedAt = completedAt
             )
+            if (next && completedAt != null) {
+                taskNotificationHelper.onTaskCompleted(tugas, namaKelas, completedAt)
+            } else {
+                taskNotificationHelper.scheduleTaskReminders(tugas.copy(isSelesai = false), namaKelas)
+            }
         }
     }
 
     fun hapusTugas(tugas: TugasEntity) {
-        viewModelScope.launch { produktifDao.deleteTugas(tugas) }
-    }
-
-    fun simpanCatatan(existing: CatatanEntity?, judul: String, isi: String) {
-        val uid = uiState.value.kelas?.userId ?: return
-        if (judul.isBlank() || isi.isBlank()) return
         viewModelScope.launch {
-            if (existing == null) {
-                produktifDao.insertCatatan(
-                    CatatanEntity(
-                        userId = uid,
-                        kelasId = kelasId,
-                        judulCatatan = judul.trim(),
-                        isiCatatan = isi.trim()
-                    )
-                )
-            } else {
-                produktifDao.updateCatatan(
-                    existing.copy(judulCatatan = judul.trim(), isiCatatan = isi.trim())
-                )
-            }
+            taskNotificationHelper.cancelTaskReminders(tugas.id)
+            produktifDao.deleteTugas(tugas)
         }
     }
 
@@ -118,6 +157,7 @@ class DetailKelasViewModel @Inject constructor(
     fun hapusKelas() {
         val kelas = uiState.value.kelas ?: return
         viewModelScope.launch {
+            uiState.value.tugasList.forEach { taskNotificationHelper.cancelTaskReminders(it.id) }
             produktifDao.deleteKelas(kelas)
             _isDeleted.value = true
         }
