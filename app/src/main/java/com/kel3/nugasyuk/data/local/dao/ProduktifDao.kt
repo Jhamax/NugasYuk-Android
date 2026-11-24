@@ -1,0 +1,104 @@
+package com.kel3.nugasyuk.data.local.dao
+
+import androidx.room.*
+import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+import com.kel3.nugasyuk.data.local.entity.KelasEntity
+import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+import com.kel3.nugasyuk.data.local.entity.TugasEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProduktifDao {
+    // --- KELAS ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertKelas(kelas: KelasEntity)
+
+    @Update
+    suspend fun updateKelas(kelas: KelasEntity)
+
+    @Delete
+    suspend fun deleteKelas(kelas: KelasEntity)
+
+    @Query("SELECT * FROM kelas WHERE userId = :userId ORDER BY id DESC")
+    fun getKelasByUser(userId: Int): Flow<List<KelasEntity>>
+
+    @Query("SELECT * FROM kelas WHERE id = :kelasId LIMIT 1")
+    fun getKelasById(kelasId: Int): Flow<KelasEntity?>
+
+    @Query("SELECT * FROM kelas WHERE id = :kelasId LIMIT 1")
+    suspend fun getKelasByIdSync(kelasId: Int): KelasEntity?
+
+    // --- TUGAS ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTugas(tugas: TugasEntity): Long
+
+    @Update
+    suspend fun updateTugas(tugas: TugasEntity)
+
+    @Delete
+    suspend fun deleteTugas(tugas: TugasEntity)
+
+    @Query("SELECT * FROM tugas WHERE id = :tugasId LIMIT 1")
+    suspend fun getTugasByIdSync(tugasId: Int): TugasEntity?
+
+    @Query("SELECT * FROM tugas WHERE userId = :userId ORDER BY deadlineTimestamp ASC")
+    fun getTugasByUser(userId: Int): Flow<List<TugasEntity>>
+
+    @Query("SELECT * FROM tugas WHERE kelasId = :kelasId ORDER BY isSelesai ASC, deadlineTimestamp ASC")
+    fun getTugasByKelas(kelasId: Int): Flow<List<TugasEntity>>
+
+    @Query("UPDATE tugas SET isSelesai = :isSelesai, completedTimestamp = :completedAt WHERE id = :tugasId")
+    suspend fun updateStatusTugas(tugasId: Int, isSelesai: Boolean, completedAt: Long?)
+
+    // --- CATATAN ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCatatan(catatan: CatatanEntity)
+
+    @Update
+    suspend fun updateCatatan(catatan: CatatanEntity)
+
+    @Delete
+    suspend fun deleteCatatan(catatan: CatatanEntity)
+
+    @Query("SELECT * FROM catatan WHERE userId = :userId ORDER BY updatedAt DESC")
+    fun getCatatanByUser(userId: Int): Flow<List<CatatanEntity>>
+
+    @Query("SELECT * FROM catatan WHERE kelasId = :kelasId ORDER BY updatedAt DESC")
+    fun getCatatanByKelas(kelasId: Int): Flow<List<CatatanEntity>>
+
+    @Query("SELECT * FROM catatan WHERE id = :catatanId LIMIT 1")
+    suspend fun getCatatanById(catatanId: Int): CatatanEntity?
+
+    // --- SESI FOKUS (POMODORO) ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFocusSession(session: FocusSessionEntity)
+
+    @Query("SELECT * FROM focus_sessions WHERE userId = :userId ORDER BY completedAt DESC")
+    fun getFocusSessionsByUser(userId: Int): Flow<List<FocusSessionEntity>>
+
+    // --- NOTIFIKASI & HISTORI ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotifikasi(notifikasi: NotifikasiEntity)
+
+    @Query("SELECT * FROM notifikasi WHERE userId = :userId ORDER BY createdAt DESC")
+    fun getNotifikasiByUser(userId: Int): Flow<List<NotifikasiEntity>>
+
+    @Query("SELECT COUNT(*) FROM notifikasi WHERE userId = :userId AND isRead = 0")
+    fun getUnreadNotifikasiCount(userId: Int): Flow<Int>
+
+    @Query("UPDATE notifikasi SET isRead = 1 WHERE id = :notifId")
+    suspend fun markNotifikasiAsRead(notifId: Int)
+
+    @Query("UPDATE notifikasi SET isRead = 1 WHERE id IN (:notifIds)")
+    suspend fun markSelectedNotifikasiAsRead(notifIds: List<Int>)
+
+    @Query("UPDATE notifikasi SET isRead = 1 WHERE userId = :userId")
+    suspend fun markAllNotifikasiAsRead(userId: Int)
+
+    @Query("DELETE FROM notifikasi WHERE id IN (:notifIds)")
+    suspend fun deleteSelectedNotifikasi(notifIds: List<Int>)
+
+    @Query("DELETE FROM notifikasi WHERE userId = :userId AND createdAt < :thresholdMillis")
+    suspend fun deleteOldNotifikasi(userId: Int, thresholdMillis: Long)
+}

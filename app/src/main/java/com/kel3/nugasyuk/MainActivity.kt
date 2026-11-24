@@ -4,44 +4,39 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.kel3.nugasyuk.data.preferences.SessionManager
+import com.kel3.nugasyuk.ui.navigation.AppNavigation
 import com.kel3.nugasyuk.ui.theme.NugasYukTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var sessionManager: SessionManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        var isSessionChecked = false
+        splashScreen.setKeepOnScreenCondition { !isSessionChecked }
+
         setContent {
-            NugasYukTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            val loggedInUserId by sessionManager.loggedInUserId.collectAsState(initial = -99)
+            val isDarkMode by sessionManager.isDarkMode.collectAsState(initial = false)
+
+            if (loggedInUserId != -99) {
+                isSessionChecked = true
+                NugasYukTheme(darkTheme = isDarkMode) {
+                    AppNavigation(isLoggedIn = loggedInUserId != null)
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    NugasYukTheme {
-        Greeting("Android")
     }
 }
