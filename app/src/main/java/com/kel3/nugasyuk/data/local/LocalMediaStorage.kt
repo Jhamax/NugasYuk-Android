@@ -106,4 +106,33 @@ object LocalMediaStorage {
             null
         }
     }
+    fun saveProfilePhoto(context: Context, uri: Uri): String? {
+        return try {
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val original = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
+            if (original == null) return null
+
+            val maxDim = 512
+            val scale = maxDim.toFloat() / max(original.width, original.height).toFloat()
+            val targetW = if (scale < 1f) (original.width * scale).toInt().coerceAtLeast(1) else original.width
+            val targetH = if (scale < 1f) (original.height * scale).toInt().coerceAtLeast(1) else original.height
+
+            val resized = Bitmap.createScaledBitmap(original, targetW, targetH, true)
+            val dir = File(context.filesDir, "profile_photos").apply { if (!exists()) mkdirs() }
+            val outFile = File(dir, "avatar_${UUID.randomUUID()}.jpg")
+
+            FileOutputStream(outFile).use { out ->
+                resized.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+            if (resized != original) original.recycle()
+            resized.recycle()
+
+            outFile.absolutePath
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
 }

@@ -26,7 +26,7 @@ import com.kel3.nugasyuk.ui.screens.kelasku.DetailKelasScreen
 import com.kel3.nugasyuk.ui.screens.kelasku.KelaskuScreen
 import com.kel3.nugasyuk.ui.screens.notifikasi.NotifikasiScreen
 import com.kel3.nugasyuk.ui.screens.riwayat.RiwayatScreen
-
+import com.kel3.nugasyuk.ui.screens.profil.ProfilScreen
 sealed class Screen(val route: String) {
     data object Login : Screen("login")
     data object Register : Screen("register")
@@ -277,7 +277,10 @@ fun MainScaffold(
                 )
             }
             composable(BottomNavItem.Profil.route) {
-                PlaceholderScreen("Halaman Profil & Pengaturan (Dikerjakan Rahman)")
+                ProfilScreen(
+                    onOpenNotifikasi = onOpenNotifikasi,
+                    onLogout = onLogout
+                )
             }
         }
     }

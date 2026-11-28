@@ -94,7 +94,7 @@ fun CatatanEditorScreen(
     }
 
     var judul by remember { mutableStateOf("") }
-    var selectedKelasId by remember { mutableIntStateOf(0) }
+    var selectedKelasId by remember { mutableIntStateOf(0) } // 0 = Catatan Umum
     var kelasDropdownExpanded by remember { mutableStateOf(false) }
     var imagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var fileAttachments by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -261,7 +261,7 @@ fun CatatanEditorScreen(
                                 executeSave()
                             }
                         },
-                        enabled = judul.isNotBlank() && selectedKelasId > 0,
+                        enabled = judul.isNotBlank() && selectedKelasId >= 0,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
@@ -508,35 +508,85 @@ fun CatatanEditorScreen(
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // PILIH MATA KULIAH
-            if (state.availableKelas.isNotEmpty()) {
-                val selectedKelasObj = state.availableKelas.find { it.id == selectedKelasId }
-                ExposedDropdownMenuBox(
+            // PILIH KATEGORI: CATATAN UMUM ATAU MATA KULIAH
+            val selectedKelasObj = state.availableKelas.find { it.id == selectedKelasId }
+            val selectedKategoriLabel = if (selectedKelasId == 0) {
+                "Catatan Umum (Belajar Mandiri)"
+            } else {
+                selectedKelasObj?.namaKelas ?: "Catatan Umum (Belajar Mandiri)"
+            }
+
+            ExposedDropdownMenuBox(
+                expanded = kelasDropdownExpanded,
+                onExpandedChange = { kelasDropdownExpanded = !kelasDropdownExpanded }
+            ) {
+                OutlinedTextField(
+                    value = selectedKategoriLabel,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Kategori / Mata Kuliah") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (selectedKelasId == 0) Icons.Outlined.AutoStories else Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = kelasDropdownExpanded) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth()
+                )
+                ExposedDropdownMenu(
                     expanded = kelasDropdownExpanded,
-                    onExpandedChange = { kelasDropdownExpanded = !kelasDropdownExpanded }
+                    onDismissRequest = { kelasDropdownExpanded = false }
                 ) {
-                    OutlinedTextField(
-                        value = selectedKelasObj?.namaKelas ?: "Pilih Mata Kuliah",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Mata Kuliah") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = kelasDropdownExpanded) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedContainerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
+                    // Opsi Catatan Umum selalu tersedia
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoStories,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = "Catatan Umum (Belajar Mandiri)",
+                                fontWeight = if (selectedKelasId == 0) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        onClick = {
+                            selectedKelasId = 0
+                            kelasDropdownExpanded = false
+                        }
                     )
-                    ExposedDropdownMenu(
-                        expanded = kelasDropdownExpanded,
-                        onDismissRequest = { kelasDropdownExpanded = false }
-                    ) {
+
+                    if (state.availableKelas.isNotEmpty()) {
+                        HorizontalDivider()
                         state.availableKelas.forEach { kelasItem ->
                             DropdownMenuItem(
-                                text = { Text("${kelasItem.namaKelas} (${kelasItem.semester})") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MenuBook,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = "${kelasItem.namaKelas} (${kelasItem.semester})",
+                                        fontWeight = if (selectedKelasId == kelasItem.id) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
                                 onClick = {
                                     selectedKelasId = kelasItem.id
                                     kelasDropdownExpanded = false
@@ -545,12 +595,6 @@ fun CatatanEditorScreen(
                         }
                     }
                 }
-            } else if (state.isLoaded) {
-                Text(
-                    text = "Buat minimal 1 kelas di menu Kelasku terlebih dahulu untuk menyimpan catatan.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error
-                )
             }
 
             // INPUT JUDUL CATATAN
@@ -559,7 +603,7 @@ fun CatatanEditorScreen(
                 onValueChange = { judul = it },
                 placeholder = {
                     Text(
-                        "Judul Catatan Kuliah...",
+                        if (selectedKelasId == 0) "Judul Catatan Umum..." else "Judul Catatan Kuliah...",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -592,7 +636,7 @@ fun CatatanEditorScreen(
                         EditText(ctx).apply {
                             background = null
                             gravity = Gravity.TOP or Gravity.START
-                            hint = "Tulis catatan kuliahmu di sini secara leluasa...\nGunakan toolbar di bawah untuk Heading, Bold, List, Warna, atau lampirkan gambar & file."
+                            hint = "Tulis catatan belajarmu di sini secara leluasa...\nGunakan toolbar di bawah untuk Heading, Bold, List, Warna, atau lampirkan gambar & file."
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                             setTextColor(textColorOnSurface)
                             setHintTextColor(hintColorOnSurface)
@@ -836,10 +880,8 @@ private fun toggleOrApplyList(editText: EditText, targetType: ListType) {
 
     if (parsed != null) {
         if (parsed.type == targetType) {
-            // Jika tombol list yang sama ditekan lagi -> Hapus prefix list (toggle off), pertahankan indentasi
             editable.replace(lineStart, lineStart + parsed.prefixLength, parsed.indent)
         } else {
-            // Jika tipe list berbeda -> Ganti prefix secara bersih tanpa menumpuk
             val newPrefix = when (targetType) {
                 ListType.NUMBERED -> "${parsed.indent}${detectNextNumberForIndent(textStr, lineStart, parsed.indent)}. "
                 ListType.BULLET -> "${parsed.indent}• "
@@ -850,7 +892,6 @@ private fun toggleOrApplyList(editText: EditText, targetType: ListType) {
         return
     }
 
-    // Jika baris belum memiliki list -> Tambahkan prefix baru (auto-lanjut nomor jika baris atasnya numbered list)
     val leadingSpaces = currentLine.takeWhile { it == ' ' }
     val newPrefix = when (targetType) {
         ListType.NUMBERED -> "${leadingSpaces}${detectNextNumberForIndent(textStr, lineStart, leadingSpaces)}. "
@@ -907,10 +948,8 @@ private fun attachSmartListWatcher(editText: EditText) {
             isInternalChange = true
             try {
                 if (parsed.content.isBlank()) {
-                    // Tekan Enter pada item list kosong -> Hapus prefix list (keluar dari mode list)
                     s.delete(prevLineStart, newlinePos + 1)
                 } else {
-                    // Tekan Enter pada item list berisi teks -> Otomatis lanjutkan nomor / bullet / dash berikutnya
                     val nextPrefix = when (parsed.type) {
                         ListType.NUMBERED -> "${parsed.indent}${(parsed.number ?: 1) + 1}. "
                         ListType.BULLET -> "${parsed.indent}• "
@@ -936,7 +975,6 @@ private fun insertTab(editText: EditText) {
     val parsed = parseListLine(currentLine)
 
     if (parsed != null) {
-        // Jika baris adalah list, jadikan anak list (indent +4 spasi) dan mulai anak list dari 1. jika bernomor
         val childIndent = parsed.indent + "    "
         val childPrefix = when (parsed.type) {
             ListType.NUMBERED -> "${childIndent}1. "

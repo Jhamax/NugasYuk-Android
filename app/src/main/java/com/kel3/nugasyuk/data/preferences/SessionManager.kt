@@ -20,6 +20,10 @@ class SessionManager @Inject constructor(
     companion object {
         private val KEY_USER_ID = intPreferencesKey("logged_in_user_id")
         private val KEY_DARK_MODE = booleanPreferencesKey("is_dark_mode")
+        private val KEY_NOTIF_TENGGAT_TUGAS = booleanPreferencesKey("notif_tenggat_tugas")
+        private val KEY_NOTIF_TUGAS_SELESAI = booleanPreferencesKey("notif_tugas_selesai")
+        private val KEY_NOTIF_FOKUS_POMODORO = booleanPreferencesKey("notif_fokus_pomodoro")
+        private val KEY_NOTIF_GETAR_PERANGKAT = booleanPreferencesKey("notif_getar_perangkat")
     }
 
     val loggedInUserId: Flow<Int?> = context.dataStore.data.map { prefs ->
@@ -29,6 +33,22 @@ class SessionManager @Inject constructor(
 
     val isDarkMode: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_DARK_MODE] ?: false
+    }
+
+    val notifTenggatTugas: Flow<Boolean> = context.dataStore.data.map {
+        it[KEY_NOTIF_TENGGAT_TUGAS] ?: true
+    }
+
+    val notifTugasSelesai: Flow<Boolean> = context.dataStore.data.map {
+        it[KEY_NOTIF_TUGAS_SELESAI] ?: true
+    }
+
+    val notifFokusPomodoro: Flow<Boolean> = context.dataStore.data.map {
+        it[KEY_NOTIF_FOKUS_POMODORO] ?: true
+    }
+
+    val notifGetarPerangkat: Flow<Boolean> = context.dataStore.data.map {
+        it[KEY_NOTIF_GETAR_PERANGKAT] ?: true
     }
 
     suspend fun saveUserSession(userId: Int) {
@@ -47,5 +67,21 @@ class SessionManager @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[KEY_DARK_MODE] = enabled
         }
+    }
+
+    suspend fun setNotifTenggatTugas(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_NOTIF_TENGGAT_TUGAS] = enabled }
+    }
+
+    suspend fun setNotifTugasSelesai(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_NOTIF_TUGAS_SELESAI] = enabled }
+    }
+
+    suspend fun setNotifFokusPomodoro(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_NOTIF_FOKUS_POMODORO] = enabled }
+    }
+
+    suspend fun setNotifGetarPerangkat(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_NOTIF_GETAR_PERANGKAT] = enabled }
     }
 }

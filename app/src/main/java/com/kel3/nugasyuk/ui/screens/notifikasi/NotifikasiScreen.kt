@@ -46,6 +46,7 @@ fun NotifikasiScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var activeFilter by remember { mutableStateOf(NotifFilterTab.SEMUA) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     val filteredList = remember(state.allNotifikasi, activeFilter) {
         when (activeFilter) {
@@ -56,6 +57,50 @@ fun NotifikasiScreen(
     }
 
     val dateTimeFmt = remember { SimpleDateFormat("d MMM yyyy • HH.mm", Locale("id", "ID")) }
+
+    // Dialog Konfirmasi Hapus Semua Notifikasi
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteSweep,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    text = "Hapus Semua Notifikasi?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Semua ${state.allNotifikasi.size} riwayat notifikasi akan dihapus secara permanen.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearAllDialog = false
+                        viewModel.deleteAllNotifikasi()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Hapus Semua", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -108,6 +153,13 @@ fun NotifikasiScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Checklist,
                                     contentDescription = "Pilih Notifikasi"
+                                )
+                            }
+                            IconButton(onClick = { showClearAllDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteSweep,
+                                    contentDescription = "Hapus Semua Notifikasi",
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             }
                         }

@@ -17,7 +17,9 @@ import com.kel3.nugasyuk.R
 import com.kel3.nugasyuk.data.local.dao.ProduktifDao
 import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
 import com.kel3.nugasyuk.data.local.entity.TugasEntity
+import com.kel3.nugasyuk.data.preferences.SessionManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,10 +29,12 @@ import javax.inject.Singleton
 @Singleton
 class TaskNotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val produktifDao: ProduktifDao
+    private val produktifDao: ProduktifDao,
+    private val sessionManager: SessionManager
 ) {
     companion object {
-        const val CHANNEL_TASK_ID = "nugasyuk_task_reminders"
+        const val CHANNEL_TASK_ID = "nugasyuk_task_reminders_v2"
+        const val CHANNEL_TASK_NO_VIBRATE_ID = "nugasyuk_task_reminders_no_vibrate_v2"
         const val EXTRA_TUGAS_ID = "extra_tugas_id"
         const val EXTRA_REMINDER_TYPE = "extra_reminder_type"
 
@@ -50,15 +54,31 @@ class TaskNotificationHelper @Inject constructor(
     fun createTaskNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
+
+            val channelWithVibrate = NotificationChannel(
                 CHANNEL_TASK_ID,
                 "Pengingat & Histori Tugas",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, dan tugas selesai"
+                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, dan tugas selesai (dengan getar)"
                 enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
+                setShowBadge(true)
             }
-            manager.createNotificationChannel(channel)
+
+            val channelNoVibrate = NotificationChannel(
+                CHANNEL_TASK_NO_VIBRATE_ID,
+                "Pengingat & Histori Tugas (Tanpa Getar)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifikasi pengingat tugas tanpa getaran perangkat"
+                vibrationPattern = null
+                enableVibration(false)
+                setShowBadge(true)
+            }
+
+            manager.createNotificationChannel(channelWithVibrate)
+            manager.createNotificationChannel(channelNoVibrate)
         }
     }
 
@@ -82,7 +102,6 @@ class TaskNotificationHelper @Inject constructor(
         if (triggerH1 > now) {
             setExactOrInexactAlarm(tugas.id, TYPE_H1, 100_000 + tugas.id, triggerH1)
         } else if (deadline - now > HOURS_3_MILLIS) {
-            // Tugas baru dibuat kurang dari 24 jam sebelum deadline -> langsung kirim pengingat H-1
             recordAndNotify(
                 userId = tugas.userId,
                 uniqueKey = "${TYPE_H1}_TUGAS_${tugas.id}",
@@ -99,7 +118,6 @@ class TaskNotificationHelper @Inject constructor(
         if (triggerH3 > now) {
             setExactOrInexactAlarm(tugas.id, TYPE_H3, 300_000 + tugas.id, triggerH3)
         } else if (deadline > now) {
-            // Tugas dibuat dalam rentang <= 3 jam sebelum deadline -> langsung kirim pengingat mendesak
             recordAndNotify(
                 userId = tugas.userId,
                 uniqueKey = "${TYPE_H3}_TUGAS_${tugas.id}",
@@ -180,6 +198,16 @@ class TaskNotificationHelper @Inject constructor(
         tugasId: Int?,
         notifId: Int
     ) {
+        // Cek preferensi pengguna di Pengaturan Notifikasi
+        val isAllowed = if (tipe == TYPE_COMPLETED) {
+            sessionManager.notifTugasSelesai.first()
+        } else {
+            sessionManager.notifTenggatTugas.first()
+        }
+        if (!isAllowed) return
+
+        val isVibrationEnabled = sessionManager.notifGetarPerangkat.first()
+
         // Bersihkan histori notifikasi lebih dari 30 hari
         val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1000L)
         produktifDao.deleteOldNotifikasi(userId, thirtyDaysAgo)
@@ -199,7 +227,16 @@ class TaskNotificationHelper @Inject constructor(
             )
         )
 
-        showSystemNotification(notifId = notifId, title = judul, body = pesan)
+        // Ambil total notifikasi yang belum dibaca untuk ditampilkan di badge angka launcher
+        val unreadCount = produktifDao.getUnreadNotifikasiCount(userId).first()
+
+        showSystemNotification(
+            notifId = notifId,
+            title = judul,
+            body = pesan,
+            vibrateEnabled = isVibrationEnabled,
+            badgeCount = unreadCount
+        )
     }
 
     private fun setExactOrInexactAlarm(tugasId: Int, type: String, requestCode: Int, triggerAtMillis: Long) {
@@ -222,7 +259,13 @@ class TaskNotificationHelper @Inject constructor(
         }
     }
 
-    private fun showSystemNotification(notifId: Int, title: String, body: String) {
+    private fun showSystemNotification(
+        notifId: Int,
+        title: String,
+        body: String,
+        vibrateEnabled: Boolean,
+        badgeCount: Int
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -241,18 +284,27 @@ class TaskNotificationHelper @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_TASK_ID)
+        val channelId = if (vibrateEnabled) CHANNEL_TASK_ID else CHANNEL_TASK_NO_VIBRATE_ID
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setNumber(badgeCount.coerceAtLeast(1))
+            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (vibrateEnabled) {
+            builder.setVibrate(longArrayOf(0L, 250L, 120L, 250L))
+        } else {
+            builder.setVibrate(null)
+        }
 
         try {
-            NotificationManagerCompat.from(context).notify(notifId, notification)
+            NotificationManagerCompat.from(context).notify(notifId, builder.build())
         } catch (_: SecurityException) {
         }
     }

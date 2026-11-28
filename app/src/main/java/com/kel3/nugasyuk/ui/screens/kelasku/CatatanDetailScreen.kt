@@ -153,6 +153,13 @@ fun CatatanDetailScreen(
                 else Text("Catatan tidak ditemukan.")
             }
         } else {
+            val isCatatanUmum = catatan.kelasId == 0
+            val kategoriLabel = if (isCatatanUmum) {
+                "Catatan Umum"
+            } else {
+                state.availableKelas.find { it.id == catatan.kelasId }?.namaKelas ?: "Mata Kuliah"
+            }
+
             val imagePaths = remember(catatan.imageUris) {
                 catatan.imageUris.split("|").filter { it.isNotBlank() }
             }
@@ -176,8 +183,32 @@ fun CatatanDetailScreen(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Judul & Waktu Update
+                // Badge Kategori, Judul, & Waktu Update
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isCatatanUmum) Icons.Outlined.AutoStories else Icons.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = kategoriLabel,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
                     Text(
                         text = catatan.judulCatatan,
                         fontSize = 22.sp,

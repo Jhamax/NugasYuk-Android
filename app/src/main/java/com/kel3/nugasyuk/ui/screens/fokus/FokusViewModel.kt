@@ -21,6 +21,19 @@ enum class PomodoroMode {
     ISTIRAHAT
 }
 
+enum class CatatanFilterType(val label: String) {
+    SEMUA("Semua"),
+    UMUM("Catatan Umum"),
+    KELAS("Catatan Kelas"),
+    BERLAMPIRAN("Ada Lampiran")
+}
+
+enum class CatatanSortOrder(val label: String) {
+    TERBARU("Terbaru"),
+    TERLAMA("Terlama"),
+    JUDUL_AZ("Judul A-Z")
+}
+
 data class FokusUiState(
     val mode: PomodoroMode = PomodoroMode.FOKUS,
     val focusDurationMinutes: Int = 25,
@@ -36,6 +49,13 @@ data class FokusUiState(
     val kelasList: List<KelasEntity> = emptyList(),
     val selectedKelas: KelasEntity? = null,
     val catatanList: List<CatatanEntity> = emptyList(),
+    val filteredCatatanList: List<CatatanEntity> = emptyList(),
+    val totalCatatanCount: Int = 0,
+    val searchQuery: String = "",
+    val filterType: CatatanFilterType = CatatanFilterType.SEMUA,
+    val selectedFilterKelasId: Int? = null,
+    val sortOrder: CatatanSortOrder = CatatanSortOrder.TERBARU,
+    val showAllCatatan: Boolean = false,
     val isDarkMode: Boolean = false
 )
 
@@ -82,10 +102,27 @@ class FokusViewModel @Inject constructor(
                     kelasList.find { it.id == sel.id }
                 }
 
+                val validFilterKelasId = timer.selectedFilterKelasId?.takeIf { fId ->
+                    kelasList.any { it.id == fId }
+                }
+
+                val kelasNameMap = kelasList.associate { it.id to it.namaKelas }
+                val filteredNotes = applyCatatanFilterAndSort(
+                    catatanList = catatanList,
+                    kelasNameMap = kelasNameMap,
+                    searchQuery = timer.searchQuery,
+                    filterType = timer.filterType,
+                    selectedFilterKelasId = validFilterKelasId,
+                    sortOrder = timer.sortOrder
+                )
+
                 timer.copy(
                     kelasList = kelasList,
                     selectedKelas = validSelectedKelas,
+                    selectedFilterKelasId = validFilterKelasId,
                     catatanList = catatanList,
+                    filteredCatatanList = filteredNotes,
+                    totalCatatanCount = catatanList.size,
                     todayFocusMinutes = todayMinutes,
                     isDarkMode = isDark
                 )
@@ -96,6 +133,102 @@ class FokusViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = FokusUiState()
     )
+
+    private fun applyCatatanFilterAndSort(
+        catatanList: List<CatatanEntity>,
+        kelasNameMap: Map<Int, String>,
+        searchQuery: String,
+        filterType: CatatanFilterType,
+        selectedFilterKelasId: Int?,
+        sortOrder: CatatanSortOrder
+    ): List<CatatanEntity> {
+        val query = searchQuery.trim()
+
+        val filtered = catatanList.filter { catatan ->
+            // 1. Filter Kategori
+            val matchesFilter = when (filterType) {
+                CatatanFilterType.SEMUA -> true
+                CatatanFilterType.UMUM -> catatan.kelasId == 0
+                CatatanFilterType.KELAS -> {
+                    if (selectedFilterKelasId != null) {
+                        catatan.kelasId == selectedFilterKelasId
+                    } else {
+                        catatan.kelasId > 0
+                    }
+                }
+                CatatanFilterType.BERLAMPIRAN -> {
+                    catatan.imageUris.isNotBlank() || catatan.fileAttachments.isNotBlank()
+                }
+            }
+
+            if (!matchesFilter) return@filter false
+
+            // 2. Filter Pencarian (Judul, Isi, Nama Kelas, atau kata "umum")
+            if (query.isBlank()) return@filter true
+
+            val kategoriLabel = if (catatan.kelasId == 0) {
+                "Catatan Umum Belajar Mandiri"
+            } else {
+                kelasNameMap[catatan.kelasId].orEmpty()
+            }
+
+            catatan.judulCatatan.contains(query, ignoreCase = true) ||
+                    catatan.isiCatatan.contains(query, ignoreCase = true) ||
+                    kategoriLabel.contains(query, ignoreCase = true)
+        }
+
+        // 3. Urutkan
+        return when (sortOrder) {
+            CatatanSortOrder.TERBARU -> filtered.sortedByDescending { it.updatedAt }
+            CatatanSortOrder.TERLAMA -> filtered.sortedBy { it.updatedAt }
+            CatatanSortOrder.JUDUL_AZ -> filtered.sortedBy { it.judulCatatan.lowercase() }
+        }
+    }
+
+    // --- KONTROL PENCARIAN & FILTER CATATAN ---
+
+    fun onSearchQueryChange(query: String) {
+        _timerState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setFilterType(type: CatatanFilterType) {
+        _timerState.update { state ->
+            state.copy(
+                filterType = type,
+                selectedFilterKelasId = if (type == CatatanFilterType.KELAS) state.selectedFilterKelasId else null
+            )
+        }
+    }
+
+    fun setFilterKelasId(kelasId: Int?) {
+        _timerState.update {
+            it.copy(
+                filterType = CatatanFilterType.KELAS,
+                selectedFilterKelasId = kelasId
+            )
+        }
+    }
+
+    fun setSortOrder(order: CatatanSortOrder) {
+        _timerState.update { it.copy(sortOrder = order) }
+    }
+
+    fun toggleShowAllCatatan() {
+        _timerState.update { it.copy(showAllCatatan = !it.showAllCatatan) }
+    }
+
+    fun resetCatatanFilters() {
+        _timerState.update {
+            it.copy(
+                searchQuery = "",
+                filterType = CatatanFilterType.SEMUA,
+                selectedFilterKelasId = null,
+                sortOrder = CatatanSortOrder.TERBARU
+            )
+        }
+    }
+
+    // --- KONTROL POMODORO ---
 
     fun selectKelasTarget(kelas: KelasEntity?) {
         _timerState.update { it.copy(selectedKelas = kelas) }
@@ -196,7 +329,6 @@ class FokusViewModel @Inject constructor(
         }
 
         val activeState = _timerState.value
-
         if (isFreshStart && activeState.isVoiceReminderEnabled) {
             val speechText = if (activeState.mode == PomodoroMode.FOKUS) {
                 "Mode fokus dimulai"
@@ -224,6 +356,7 @@ class FokusViewModel @Inject constructor(
             while (_timerState.value.isRunning && _timerState.value.remainingSeconds > 0) {
                 delay(1000L)
                 if (!_timerState.value.isRunning) break
+
                 val nextSec = (_timerState.value.remainingSeconds - 1).coerceAtLeast(0)
                 if (nextSec == 0) {
                     onTimerCompleted()
@@ -231,7 +364,6 @@ class FokusViewModel @Inject constructor(
                 } else {
                     _timerState.update { it.copy(remainingSeconds = nextSec) }
                     val updated = _timerState.value
-
                     feedbackManager.updateCountdownNotification(
                         mode = updated.mode,
                         remainingSeconds = updated.remainingSeconds,
@@ -270,6 +402,7 @@ class FokusViewModel @Inject constructor(
                 else -> if (totalMinutes > 2) listOf(1) else emptyList()
             }
         }
+
         return remainingMinuteMarks
             .filter { it in 1 until totalMinutes }
             .map { it * 60 }

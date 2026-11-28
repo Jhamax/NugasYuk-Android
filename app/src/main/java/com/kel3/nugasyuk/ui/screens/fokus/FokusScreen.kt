@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,8 @@ fun FokusScreen(
     var showKelasSelectorSheet by remember { mutableStateOf(false) }
     var showConfirmReset by remember { mutableStateOf(false) }
     var catatanToDelete by remember { mutableStateOf<CatatanEntity?>(null) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var filterKelasMenuExpanded by remember { mutableStateOf(false) }
 
     // Launcher Izin Notifikasi Android 13+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -242,6 +245,7 @@ fun FokusScreen(
                             modifier = Modifier.padding(12.dp)
                         )
                     }
+
                     state.kelasList.forEach { kelasItem ->
                         val isSelected = state.selectedKelas?.id == kelasItem.id
                         Surface(
@@ -303,6 +307,7 @@ fun FokusScreen(
     val rawProgress = if (state.totalSeconds > 0) {
         state.remainingSeconds.toFloat() / state.totalSeconds.toFloat()
     } else 0f
+
     val animatedProgress by animateFloatAsState(
         targetValue = rawProgress,
         animationSpec = tween(durationMillis = 350),
@@ -316,6 +321,16 @@ fun FokusScreen(
     }
 
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
+
+    val isFilterOrSearchActive = state.searchQuery.isNotBlank() ||
+            state.filterType != CatatanFilterType.SEMUA ||
+            state.sortOrder != CatatanSortOrder.TERBARU
+
+    val displayedCatatan = if (isFilterOrSearchActive || state.showAllCatatan) {
+        state.filteredCatatanList
+    } else {
+        state.filteredCatatanList.take(5)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -579,7 +594,7 @@ fun FokusScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Titik Indikator Siklus (Sesuai maxCycles yang diatur)
+                // Titik Indikator Siklus
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 1..state.maxCycles) {
                         val active = i <= state.currentCycle
@@ -756,46 +771,286 @@ fun FokusScreen(
             }
         }
 
-        // 5. CATATAN CEPAT (TERHUBUNG PENUH DENGAN CATATAN KELAS)
+        // 5. CATATAN CEPAT (MENDUKUNG CATATAN UMUM & KELAS + SEARCH & FILTER)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Catatan Cepat",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Tersimpan langsung ke Catatan Kelas",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Catatan Cepat",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = if (state.totalCatatanCount > 0) {
+                                "Catatan Umum & Kelas (${state.totalCatatanCount})"
+                            } else {
+                                "Tersimpan ke Catatan Umum atau Kelas"
+                            },
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            // Jika target fokus = Belajar Umum (null), kirim 0 agar otomatis Catatan Umum
+                            val targetKelasId = state.selectedKelas?.id ?: 0
+                            onOpenCatatanEditor(targetKelasId, null)
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Catatan Baru", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
 
-                FilledTonalButton(
-                    onClick = {
-                        val targetKelasId = state.selectedKelas?.id ?: (state.kelasList.firstOrNull()?.id ?: 0)
-                        onOpenCatatanEditor(targetKelasId, null)
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary
+                // Search Bar & Filter Chips (muncul jika sudah ada minimal 1 catatan)
+                if (state.totalCatatanCount > 0) {
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::onSearchQueryChange,
+                        placeholder = {
+                            Text(
+                                text = "Cari judul, isi, atau nama kelas...",
+                                fontSize = 13.sp
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Cari Catatan",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (state.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Hapus Pencarian",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Catatan Baru", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+
+                    // Baris Filter Kategori + Filter Per Kelas + Urutkan
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Chip: Semua
+                        item {
+                            FilterChip(
+                                selected = state.filterType == CatatanFilterType.SEMUA,
+                                onClick = { viewModel.setFilterType(CatatanFilterType.SEMUA) },
+                                label = { Text("Semua", fontSize = 12.sp) }
+                            )
+                        }
+
+                        // Chip: Catatan Umum
+                        item {
+                            FilterChip(
+                                selected = state.filterType == CatatanFilterType.UMUM,
+                                onClick = { viewModel.setFilterType(CatatanFilterType.UMUM) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AutoStories,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                label = { Text("Umum", fontSize = 12.sp) }
+                            )
+                        }
+
+                        // Chip: Catatan Kelas (dengan dropdown pilih kelas spesifik jika ada kelas)
+                        item {
+                            val selectedFilterKelasName = state.kelasList
+                                .find { it.id == state.selectedFilterKelasId }?.namaKelas
+                            val kelasChipLabel = when {
+                                state.filterType == CatatanFilterType.KELAS && selectedFilterKelasName != null ->
+                                    selectedFilterKelasName
+                                else -> "Kelas"
+                            }
+
+                            Box {
+                                FilterChip(
+                                    selected = state.filterType == CatatanFilterType.KELAS,
+                                    onClick = {
+                                        if (state.kelasList.isNotEmpty()) {
+                                            filterKelasMenuExpanded = true
+                                        } else {
+                                            viewModel.setFilterType(CatatanFilterType.KELAS)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.MenuBook,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    },
+                                    trailingIcon = if (state.kelasList.isNotEmpty()) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.ArrowDropDown,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    label = {
+                                        Text(
+                                            text = kelasChipLabel,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+
+                                DropdownMenu(
+                                    expanded = filterKelasMenuExpanded,
+                                    onDismissRequest = { filterKelasMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Semua Catatan Kelas",
+                                                fontWeight = if (state.filterType == CatatanFilterType.KELAS && state.selectedFilterKelasId == null) {
+                                                    FontWeight.Bold
+                                                } else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            viewModel.setFilterKelasId(null)
+                                            filterKelasMenuExpanded = false
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                    state.kelasList.forEach { kelasItem ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = kelasItem.namaKelas,
+                                                    fontWeight = if (state.selectedFilterKelasId == kelasItem.id) {
+                                                        FontWeight.Bold
+                                                    } else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.setFilterKelasId(kelasItem.id)
+                                                filterKelasMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Chip: Ada Lampiran
+                        item {
+                            FilterChip(
+                                selected = state.filterType == CatatanFilterType.BERLAMPIRAN,
+                                onClick = { viewModel.setFilterType(CatatanFilterType.BERLAMPIRAN) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AttachFile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                label = { Text("Lampiran", fontSize = 12.sp) }
+                            )
+                        }
+
+                        // Chip: Urutkan
+                        item {
+                            Box {
+                                AssistChip(
+                                    onClick = { sortMenuExpanded = true },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Sort,
+                                            contentDescription = "Urutkan",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = { Text(state.sortOrder.label, fontSize = 12.sp) }
+                                )
+
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    CatatanSortOrder.entries.forEach { order ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = order.label,
+                                                    fontWeight = if (state.sortOrder == order) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.setSortOrder(order)
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Info jumlah hasil ketika filter/pencarian aktif
+                    if (isFilterOrSearchActive) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Menampilkan ${state.filteredCatatanList.size} dari ${state.totalCatatanCount} catatan",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "Reset",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { viewModel.resetCatatanFilters() }
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        if (state.catatanList.isEmpty()) {
+        // 6. DAFTAR HASIL CATATAN
+        if (state.totalCatatanCount == 0) {
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -804,7 +1059,7 @@ fun FokusScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val targetKelasId = state.selectedKelas?.id ?: (state.kelasList.firstOrNull()?.id ?: 0)
+                            val targetKelasId = state.selectedKelas?.id ?: 0
                             onOpenCatatanEditor(targetKelasId, null)
                         }
                 ) {
@@ -820,17 +1075,54 @@ fun FokusScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Belum ada catatan. Klik '+ Catatan Baru' untuk menulis ide, rangkuman, atau lampiran saat belajar.",
+                            text = "Belum ada catatan. Klik '+ Catatan Baru' untuk menulis catatan umum atau rangkuman mata kuliah saat belajar.",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
+        } else if (displayedCatatan.isEmpty()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SearchOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text(
+                            text = "Tidak ada catatan yang cocok dengan pencarian atau filter ini.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { viewModel.resetCatatanFilters() }) {
+                            Text("Reset Pencarian & Filter", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         } else {
-            items(state.catatanList.take(5), key = { it.id }) { catatan ->
-                val kelasTerkait = state.kelasList.find { it.id == catatan.kelasId }
-                val (accent, bg) = KelasColorOption.getStyle(kelasTerkait?.warnaLabel ?: "BLUE", state.isDarkMode)
+            items(displayedCatatan, key = { it.id }) { catatan ->
+                val isCatatanUmum = catatan.kelasId == 0
+                val kelasTerkait = if (!isCatatanUmum) state.kelasList.find { it.id == catatan.kelasId } else null
+                val (accent, bg) = if (isCatatanUmum) {
+                    MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                } else {
+                    KelasColorOption.getStyle(kelasTerkait?.warnaLabel ?: "BLUE", state.isDarkMode)
+                }
                 val imgCount = catatan.imageUris.split("|").count { it.isNotBlank() }
                 val fileCount = catatan.fileAttachments.split("|").count { it.isNotBlank() }
 
@@ -859,7 +1151,7 @@ fun FokusScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Description,
+                                        imageVector = if (isCatatanUmum) Icons.Outlined.AutoStories else Icons.Outlined.Description,
                                         contentDescription = null,
                                         tint = accent,
                                         modifier = Modifier.size(16.dp)
@@ -875,14 +1167,16 @@ fun FokusScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    if (kelasTerkait != null) {
-                                        Text(
-                                            text = kelasTerkait.namaKelas,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = accent
-                                        )
-                                    }
+                                    Text(
+                                        text = if (isCatatanUmum) {
+                                            "Catatan Umum"
+                                        } else {
+                                            kelasTerkait?.namaKelas ?: "Mata Kuliah"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accent
+                                    )
                                 }
                             }
 
@@ -945,6 +1239,27 @@ fun FokusScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Tombol Lihat Semua / Tampilkan Lebih Sedikit (jika catatan > 5 & tidak sedang filter)
+            if (!isFilterOrSearchActive && state.filteredCatatanList.size > 5) {
+                item {
+                    OutlinedButton(
+                        onClick = { viewModel.toggleShowAllCatatan() },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (state.showAllCatatan) {
+                                "Tampilkan Lebih Sedikit"
+                            } else {
+                                "Lihat Semua (${state.filteredCatatanList.size} Catatan)"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }

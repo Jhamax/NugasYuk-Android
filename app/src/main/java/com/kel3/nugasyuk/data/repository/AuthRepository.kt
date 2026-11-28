@@ -63,4 +63,34 @@ class AuthRepository @Inject constructor(
     suspend fun logout() {
         sessionManager.clearSession()
     }
+    fun getUserById(userId: Int): Flow<UserEntity?> = userDao.getUserById(userId)
+
+    suspend fun updateProfile(
+        userId: Int,
+        namaLengkap: String,
+        newPassword: String?,
+        fotoUri: String?
+    ): Result<Unit> {
+        return try {
+            val existingUser = userDao.getUserByIdSync(userId)
+                ?: return Result.failure(Exception("Data pengguna tidak ditemukan"))
+
+            val updatedPasswordHash = if (!newPassword.isNullOrBlank()) {
+                hashPassword(newPassword)
+            } else {
+                existingUser.passwordHash
+            }
+
+            userDao.updateUserProfile(
+                userId = userId,
+                namaLengkap = namaLengkap.trim(),
+                passwordHash = updatedPasswordHash,
+                fotoUri = fotoUri
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Gagal memperbarui profil"))
+        }
+    }
+
 }

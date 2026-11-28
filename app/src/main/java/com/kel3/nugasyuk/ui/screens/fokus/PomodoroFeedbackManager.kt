@@ -15,23 +15,38 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.kel3.nugasyuk.MainActivity
 import com.kel3.nugasyuk.R
+import com.kel3.nugasyuk.data.preferences.SessionManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class PomodoroFeedbackManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val sessionManager: SessionManager
 ) {
     companion object {
         private const val CHANNEL_COUNTDOWN_ID = "nugasyuk_pomodoro_countdown"
         private const val CHANNEL_MILESTONE_ID = "nugasyuk_pomodoro_milestone"
-        private const val CHANNEL_COMPLETE_ID = "nugasyuk_pomodoro_complete"
+        private const val CHANNEL_COMPLETE_ID = "nugasyuk_pomodoro_complete_v2"
+        private const val CHANNEL_COMPLETE_NO_VIBRATE_ID = "nugasyuk_pomodoro_complete_no_vibrate_v2"
         private const val NOTIF_COUNTDOWN_ID = 4101
         private const val NOTIF_MILESTONE_ID = 4102
         private const val NOTIF_COMPLETE_ID = 4103
     }
+
+    private val prefsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var isPomodoroNotifEnabled: Boolean = true
+
+    @Volatile
+    private var isVibrationEnabled: Boolean = true
 
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
@@ -40,6 +55,23 @@ class PomodoroFeedbackManager @Inject constructor(
     init {
         createNotificationChannels()
         initTts()
+        observeNotificationPrefs()
+    }
+
+    private fun observeNotificationPrefs() {
+        prefsScope.launch {
+            sessionManager.notifFokusPomodoro.collect { enabled ->
+                isPomodoroNotifEnabled = enabled
+                if (!enabled) {
+                    cancelCountdownNotification()
+                }
+            }
+        }
+        prefsScope.launch {
+            sessionManager.notifGetarPerangkat.collect { enabled ->
+                isVibrationEnabled = enabled
+            }
+        }
     }
 
     private fun initTts() {
@@ -92,6 +124,7 @@ class PomodoroFeedbackManager @Inject constructor(
             ).apply {
                 description = "Pengingat berkala sisa waktu sesi fokus atau istirahat"
                 setSound(null, null)
+                enableVibration(false)
             }
 
             val completeChannel = NotificationChannel(
@@ -99,13 +132,25 @@ class PomodoroFeedbackManager @Inject constructor(
                 "Sesi Pomodoro Selesai",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Pemberitahuan ketika sesi fokus atau istirahat selesai"
+                description = "Pemberitahuan ketika sesi fokus atau istirahat selesai (dengan getar)"
                 enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
+            }
+
+            val completeNoVibrateChannel = NotificationChannel(
+                CHANNEL_COMPLETE_NO_VIBRATE_ID,
+                "Sesi Pomodoro Selesai (Tanpa Getar)",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Pemberitahuan sesi Pomodoro selesai tanpa getaran perangkat"
+                vibrationPattern = null
+                enableVibration(false)
             }
 
             manager.createNotificationChannel(countdownChannel)
             manager.createNotificationChannel(milestoneChannel)
             manager.createNotificationChannel(completeChannel)
+            manager.createNotificationChannel(completeNoVibrateChannel)
         }
     }
 
@@ -140,7 +185,7 @@ class PomodoroFeedbackManager @Inject constructor(
         maxCycles: Int,
         kelasName: String?
     ) {
-        if (!hasNotificationPermission()) return
+        if (!isPomodoroNotifEnabled || !hasNotificationPermission()) return
 
         val mins = remainingSeconds / 60
         val secs = remainingSeconds % 60
@@ -201,7 +246,7 @@ class PomodoroFeedbackManager @Inject constructor(
             speak(spokenMessage)
         }
 
-        if (!hasNotificationPermission()) return
+        if (!isPomodoroNotifEnabled || !hasNotificationPermission()) return
 
         val title = if (mode == PomodoroMode.FOKUS) {
             "Pengingat Fokus • $remainingMinutes Menit Lagi"
@@ -247,7 +292,7 @@ class PomodoroFeedbackManager @Inject constructor(
             speak(finishedSpeech)
         }
 
-        if (!hasNotificationPermission()) return
+        if (!isPomodoroNotifEnabled || !hasNotificationPermission()) return
 
         val title = if (completedMode == PomodoroMode.FOKUS) {
             "Mode Fokus Selesai! (Sesi $currentCycle/$maxCycles)"
@@ -262,8 +307,9 @@ class PomodoroFeedbackManager @Inject constructor(
         }
 
         val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val channelId = if (isVibrationEnabled) CHANNEL_COMPLETE_ID else CHANNEL_COMPLETE_NO_VIBRATE_ID
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_COMPLETE_ID)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
@@ -271,10 +317,15 @@ class PomodoroFeedbackManager @Inject constructor(
             .setSound(defaultSoundUri)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(createOpenAppPendingIntent())
-            .build()
+
+        if (isVibrationEnabled) {
+            builder.setVibrate(longArrayOf(0L, 250L, 120L, 250L))
+        } else {
+            builder.setVibrate(null)
+        }
 
         try {
-            NotificationManagerCompat.from(context).notify(NOTIF_COMPLETE_ID, notification)
+            NotificationManagerCompat.from(context).notify(NOTIF_COMPLETE_ID, builder.build())
         } catch (_: SecurityException) {
         }
     }

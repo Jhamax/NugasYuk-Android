@@ -99,6 +99,9 @@ interface ProduktifDao {
     @Query("DELETE FROM notifikasi WHERE id IN (:notifIds)")
     suspend fun deleteSelectedNotifikasi(notifIds: List<Int>)
 
+    @Query("DELETE FROM notifikasi WHERE userId = :userId")
+    suspend fun deleteAllNotifikasi(userId: Int)
+
     @Query("DELETE FROM notifikasi WHERE userId = :userId AND createdAt < :thresholdMillis")
     suspend fun deleteOldNotifikasi(userId: Int, thresholdMillis: Long)
 }

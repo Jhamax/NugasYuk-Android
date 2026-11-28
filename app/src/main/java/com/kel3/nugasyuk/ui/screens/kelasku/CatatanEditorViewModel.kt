@@ -15,7 +15,7 @@ import javax.inject.Inject
 data class CatatanEditorUiState(
     val existingCatatan: CatatanEntity? = null,
     val availableKelas: List<KelasEntity> = emptyList(),
-    val initialKelasId: Int = 0,
+    val initialKelasId: Int = 0, // 0 = Catatan Umum, >0 = ID Mata Kuliah
     val isLoaded: Boolean = false,
     val isSavedOrDeleted: Boolean = false
 )
@@ -42,7 +42,9 @@ class CatatanEditorViewModel @Inject constructor(
             val kelasList = if (userId != null) produktifDao.getKelasByUser(userId).first() else emptyList()
 
             val found = if (catatanId > 0) produktifDao.getCatatanById(catatanId) else null
-            val resolvedKelasId = found?.kelasId ?: if (kelasId > 0) kelasId else (kelasList.firstOrNull()?.id ?: 0)
+            // Jika mode edit -> pakai kelasId asli (termasuk 0 untuk Catatan Umum)
+            // Jika baru -> pakai kelasId dari navigasi (0 = Catatan Umum, >0 = kelas spesifik)
+            val resolvedKelasId = found?.kelasId ?: kelasId.coerceAtLeast(0)
 
             _uiState.update {
                 it.copy(
@@ -73,7 +75,8 @@ class CatatanEditorViewModel @Inject constructor(
         fileAttachments: List<Pair<String, String>>
     ) {
         val uid = activeUserId ?: _uiState.value.existingCatatan?.userId ?: return
-        if (judul.isBlank() || targetKelasId <= 0) return
+        // targetKelasId == 0 diperbolehkan (Catatan Umum)
+        if (judul.isBlank() || targetKelasId < 0) return
 
         val joinedImages = imagePaths.filter { it.isNotBlank() }.joinToString("|")
         val joinedFiles = fileAttachments

@@ -113,6 +113,14 @@ class NotifikasiViewModel @Inject constructor(
             exitSelectionMode()
         }
     }
+
+    fun deleteAllNotifikasi() {
+        val uid = currentUserId ?: return
+        viewModelScope.launch {
+            produktifDao.deleteAllNotifikasi(uid)
+            exitSelectionMode()
+        }
+    }
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
