@@ -15,6 +15,8 @@ class AuthRepository @Inject constructor(
 ) {
     val loggedInUserId: Flow<Int?> = sessionManager.loggedInUserId
 
+    fun getAllUsers(): Flow<List<UserEntity>> = userDao.getAllUsers()
+
     private fun hashPassword(password: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(password.toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }
@@ -60,9 +62,24 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    suspend fun loginWithUserId(userId: Int): Result<Unit> {
+        return try {
+            val user = userDao.getUserByIdSync(userId)
+            if (user != null) {
+                sessionManager.saveUserSession(user.id)
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Akun tidak ditemukan di perangkat ini"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Gagal beralih akun"))
+        }
+    }
+
     suspend fun logout() {
         sessionManager.clearSession()
     }
+
     fun getUserById(userId: Int): Flow<UserEntity?> = userDao.getUserById(userId)
 
     suspend fun updateProfile(
@@ -93,4 +110,13 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    suspend fun deleteAccount(userId: Int): Result<Unit> {
+        return try {
+            userDao.deleteUserById(userId)
+            sessionManager.clearSession()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "Gagal menghapus akun"))
+        }
+    }
 }

@@ -23,11 +23,17 @@ interface ProduktifDao {
     @Query("SELECT * FROM kelas WHERE userId = :userId ORDER BY id DESC")
     fun getKelasByUser(userId: Int): Flow<List<KelasEntity>>
 
+    @Query("SELECT * FROM kelas WHERE userId = :userId")
+    suspend fun getKelasByUserSync(userId: Int): List<KelasEntity>
+
     @Query("SELECT * FROM kelas WHERE id = :kelasId LIMIT 1")
     fun getKelasById(kelasId: Int): Flow<KelasEntity?>
 
     @Query("SELECT * FROM kelas WHERE id = :kelasId LIMIT 1")
     suspend fun getKelasByIdSync(kelasId: Int): KelasEntity?
+
+    @Query("DELETE FROM kelas WHERE userId = :userId")
+    suspend fun deleteAllKelasByUser(userId: Int)
 
     // --- TUGAS ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -57,6 +63,9 @@ interface ProduktifDao {
     @Query("DELETE FROM tugas WHERE userId = :userId AND isSelesai = 1")
     suspend fun deleteAllCompletedTugas(userId: Int)
 
+    @Query("DELETE FROM tugas WHERE userId = :userId")
+    suspend fun deleteAllTugasByUser(userId: Int)
+
     @Query("UPDATE tugas SET isSelesai = :isSelesai, completedTimestamp = :completedAt WHERE id = :tugasId")
     suspend fun updateStatusTugas(tugasId: Int, isSelesai: Boolean, completedAt: Long?)
 
@@ -73,8 +82,14 @@ interface ProduktifDao {
     @Query("DELETE FROM catatan WHERE kelasId = :kelasId")
     suspend fun deleteCatatanByKelas(kelasId: Int)
 
+    @Query("DELETE FROM catatan WHERE userId = :userId")
+    suspend fun deleteAllCatatanByUser(userId: Int)
+
     @Query("SELECT * FROM catatan WHERE userId = :userId ORDER BY updatedAt DESC")
     fun getCatatanByUser(userId: Int): Flow<List<CatatanEntity>>
+
+    @Query("SELECT * FROM catatan WHERE userId = :userId")
+    suspend fun getCatatanByUserSync(userId: Int): List<CatatanEntity>
 
     @Query("SELECT * FROM catatan WHERE kelasId = :kelasId ORDER BY updatedAt DESC")
     fun getCatatanByKelas(kelasId: Int): Flow<List<CatatanEntity>>

@@ -52,6 +52,9 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kel3.nugasyuk.R
+import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
+import com.kel3.nugasyuk.ui.components.coachMarkTarget
+import com.kel3.nugasyuk.ui.screens.auth.AuthViewModel
 import java.io.File
 
 private enum class ProfilSubScreen {
@@ -61,9 +64,9 @@ private enum class ProfilSubScreen {
     TENTANG_APLIKASI
 }
 
-// repository GitHub atau halaman Play Store
 private const val NUGASYUK_REPO_URL = "https://github.com/Jhamax/NugasYuk-Android"
 private const val NUGASYUK_README_URL = "https://github.com/Jhamax/NugasYuk-Android/#readme"
+
 @Composable
 fun ProfilScreen(
     onOpenNotifikasi: () -> Unit,
@@ -72,12 +75,17 @@ fun ProfilScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val editState by viewModel.editState.collectAsState()
+    val deleteState by viewModel.deleteState.collectAsState()
+
     var activeSubScreen by rememberSaveable { mutableStateOf(ProfilSubScreen.MAIN) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var deleteConfirmationInput by remember { mutableStateOf("") }
     var showVersionDialog by remember { mutableStateOf(false) }
     var showDeveloperDialog by remember { mutableStateOf(false) }
 
-    // Tombol Back HP mengembalikan sub-halaman ke menu utama Profil
+    val isGuestAccount = state.user?.email == AuthViewModel.GUEST_EMAIL
+
     BackHandler(enabled = activeSubScreen != ProfilSubScreen.MAIN) {
         viewModel.resetEditState()
         activeSubScreen = ProfilSubScreen.MAIN
@@ -88,6 +96,7 @@ fun ProfilScreen(
             ProfilSubScreen.MAIN -> {
                 ProfilMainContent(
                     state = state,
+                    isGuestAccount = isGuestAccount,
                     onOpenNotifikasi = onOpenNotifikasi,
                     onToggleDarkMode = viewModel::toggleDarkMode,
                     onOpenPengaturanNotifikasi = { activeSubScreen = ProfilSubScreen.PENGATURAN_NOTIFIKASI },
@@ -106,6 +115,7 @@ fun ProfilScreen(
                 EditProfilContent(
                     state = state,
                     editState = editState,
+                    isGuestAccount = isGuestAccount,
                     onOpenNotifikasi = onOpenNotifikasi,
                     onBack = {
                         viewModel.resetEditState()
@@ -117,6 +127,11 @@ fun ProfilScreen(
                     onSuccessHandled = {
                         viewModel.resetEditState()
                         activeSubScreen = ProfilSubScreen.MAIN
+                    },
+                    onRequestDeleteAccount = {
+                        deleteConfirmationInput = ""
+                        viewModel.resetDeleteState()
+                        showDeleteAccountDialog = true
                     }
                 )
             }
@@ -181,6 +196,151 @@ fun ProfilScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
+    // Dialog Konfirmasi Hapus Akun Permanen / Reset Akun Tamu
+    if (showDeleteAccountDialog) {
+        val targetPhrase = if (isGuestAccount) {
+            ProfilViewModel.RESET_GUEST_PHRASE
+        } else {
+            ProfilViewModel.DELETE_ACCOUNT_PHRASE
+        }
+        val isPhraseMatched = deleteConfirmationInput.trim() == targetPhrase
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!deleteState.isDeleting) {
+                    showDeleteAccountDialog = false
+                    viewModel.resetDeleteState()
+                }
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteForever,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    text = if (isGuestAccount) "Reset Data Akun Tamu?" else "Hapus Akun Permanen?",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = if (isGuestAccount) {
+                            "Seluruh kelas, tugas, catatan, riwayat Pomodoro, dan notifikasi pada Mode Tamu akan dihapus permanen. Saat masuk Mode Tamu lagi nanti, sesi akan dimulai dari awal."
+                        } else {
+                            "Tindakan ini tidak dapat dibatalkan! Akun beserta seluruh kelas, tugas, catatan, riwayat Pomodoro, dan notifikasi di perangkat ini akan dihapus permanen."
+                        },
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = "Untuk melanjutkan, ketik kalimat berikut dengan tepat:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = targetPhrase,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = deleteConfirmationInput,
+                        onValueChange = { deleteConfirmationInput = it },
+                        placeholder = {
+                            Text(
+                                text = "Ketik kalimat konfirmasi di sini...",
+                                fontSize = 12.sp
+                            )
+                        },
+                        enabled = !deleteState.isDeleting,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.error,
+                            cursorColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (deleteState.errorMessage != null) {
+                        Text(
+                            text = deleteState.errorMessage!!,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteCurrentAccountPermanently(
+                            confirmationInput = deleteConfirmationInput,
+                            onAccountDeleted = {
+                                showDeleteAccountDialog = false
+                                onLogout()
+                            }
+                        )
+                    },
+                    enabled = isPhraseMatched && !deleteState.isDeleting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        disabledContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+                    )
+                ) {
+                    if (deleteState.isDeleting) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onError,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text(
+                            text = if (isGuestAccount) "Reset Data Tamu" else "Hapus Permanen",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        viewModel.resetDeleteState()
+                    },
+                    enabled = !deleteState.isDeleting
+                ) {
                     Text("Batal")
                 }
             }
@@ -310,6 +470,7 @@ private fun openExternalLink(context: Context, url: String) {
 @Composable
 private fun ProfilMainContent(
     state: ProfilUiState,
+    isGuestAccount: Boolean,
     onOpenNotifikasi: () -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onOpenPengaturanNotifikasi: () -> Unit,
@@ -357,26 +518,36 @@ private fun ProfilMainContent(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = if (!state.user?.nim.isNullOrBlank()) {
-                        "NugasYuk! • ${state.user?.nim}"
-                    } else {
-                        "NugasYuk!"
+                    text = when {
+                        isGuestAccount -> "NugasYuk! • Mode Tamu"
+                        !state.user?.nim.isNullOrBlank() -> "NugasYuk! • ${state.user?.nim}"
+                        else -> "NugasYuk!"
                     },
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
-                    text = state.user?.email?.takeIf { it.isNotBlank() } ?: "Ubah dan atur sesukamu",
+                    text = if (isGuestAccount) {
+                        "Akun lokal sementara di perangkat ini"
+                    } else {
+                        state.user?.email?.takeIf { it.isNotBlank() } ?: "Ubah dan atur sesukamu"
+                    },
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -396,22 +567,30 @@ private fun ProfilMainContent(
             )
         }
 
+        // TARGET COACH MARK: Pengaturan Notifikasi & Edit Profil
         item {
-            ProfilMenuCard(
-                icon = Icons.Rounded.NotificationsActive,
-                title = "Pengaturan Notifikasi",
-                subtitle = "Kelola pengingat tugas & Fokus Pomodoro",
-                onClick = onOpenPengaturanNotifikasi
-            )
-        }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.coachMarkTarget(CoachMarkTargetId.PROFIL_AND_NOTIF)
+            ) {
+                ProfilMenuCard(
+                    icon = Icons.Rounded.NotificationsActive,
+                    title = "Pengaturan Notifikasi",
+                    subtitle = "Kelola pengingat tugas & Fokus Pomodoro",
+                    onClick = onOpenPengaturanNotifikasi
+                )
 
-        item {
-            ProfilMenuCard(
-                icon = Icons.Rounded.ManageAccounts,
-                title = "Edit Profil",
-                subtitle = "Mengubah nama, foto, dan sandi",
-                onClick = onOpenEditProfil
-            )
+                ProfilMenuCard(
+                    icon = Icons.Rounded.ManageAccounts,
+                    title = "Edit Profil",
+                    subtitle = if (isGuestAccount) {
+                        "Ubah nama, foto, atau reset data akun tamu"
+                    } else {
+                        "Mengubah nama, foto, sandi, atau hapus akun"
+                    },
+                    onClick = onOpenEditProfil
+                )
+            }
         }
 
         // Section: Informasi Aplikasi
@@ -481,17 +660,19 @@ private fun ProfilMainContent(
 }
 
 // =========================================================================
-// 2. HALAMAN EDIT PROFIL
+// 2. HALAMAN EDIT PROFIL + ZONA BERBAHAYA (HAPUS AKUN / RESET TAMU)
 // =========================================================================
 
 @Composable
 private fun EditProfilContent(
     state: ProfilUiState,
     editState: EditProfilActionState,
+    isGuestAccount: Boolean,
     onOpenNotifikasi: () -> Unit,
     onBack: () -> Unit,
     onSave: (Context, String, String, String, Uri?) -> Unit,
-    onSuccessHandled: () -> Unit
+    onSuccessHandled: () -> Unit,
+    onRequestDeleteAccount: () -> Unit
 ) {
     val context = LocalContext.current
     var namaLengkap by remember(state.user?.id) {
@@ -527,6 +708,7 @@ private fun EditProfilContent(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
@@ -600,15 +782,28 @@ private fun EditProfilContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Nama Lengkap",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Nama Lengkap",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${namaLengkap.length}/${AuthViewModel.MAX_NAMA_LENGTH}",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     OutlinedTextField(
                         value = namaLengkap,
-                        onValueChange = { namaLengkap = it },
+                        onValueChange = {
+                            if (it.length <= AuthViewModel.MAX_NAMA_LENGTH) namaLengkap = it
+                        },
                         placeholder = { Text("Contoh Nama Mahasiswa", fontSize = 13.sp) },
                         leadingIcon = {
                             Icon(
@@ -629,82 +824,88 @@ private fun EditProfilContent(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Kata Sandi Baru",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    OutlinedTextField(
-                        value = newPassword,
-                        onValueChange = { newPassword = it },
-                        placeholder = { Text("Kosongkan jika tidak diubah", fontSize = 13.sp) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Lock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { passVisible = !passVisible }) {
+                if (!isGuestAccount) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Kata Sandi Baru",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        OutlinedTextField(
+                            value = newPassword,
+                            onValueChange = {
+                                if (it.length <= AuthViewModel.MAX_PASSWORD_LENGTH) newPassword = it
+                            },
+                            placeholder = { Text("Kosongkan jika tidak diubah", fontSize = 13.sp) },
+                            leadingIcon = {
                                 Icon(
-                                    imageVector = if (passVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = "Toggle Sandi"
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
-                            }
-                        },
-                        singleLine = true,
-                        visualTransformation = if (passVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = fieldContainerColor,
-                            unfocusedContainerColor = fieldContainerColor,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { passVisible = !passVisible }) {
+                                    Icon(
+                                        imageVector = if (passVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = "Toggle Sandi"
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            visualTransformation = if (passVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = fieldContainerColor,
+                                unfocusedContainerColor = fieldContainerColor,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Konfirmasi Sandi Baru",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    OutlinedTextField(
-                        value = confirmPassword,
-                        onValueChange = { confirmPassword = it },
-                        placeholder = { Text("Konfirmasi Sandi Baru Anda", fontSize = 13.sp) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Lock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { confirmPassVisible = !confirmPassVisible }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Konfirmasi Sandi Baru",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = {
+                                if (it.length <= AuthViewModel.MAX_PASSWORD_LENGTH) confirmPassword = it
+                            },
+                            placeholder = { Text("Konfirmasi Sandi Baru Anda", fontSize = 13.sp) },
+                            leadingIcon = {
                                 Icon(
-                                    imageVector = if (confirmPassVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = "Toggle Konfirmasi Sandi"
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
-                            }
-                        },
-                        singleLine = true,
-                        visualTransformation = if (confirmPassVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = fieldContainerColor,
-                            unfocusedContainerColor = fieldContainerColor,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { confirmPassVisible = !confirmPassVisible }) {
+                                    Icon(
+                                        imageVector = if (confirmPassVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = "Toggle Konfirmasi Sandi"
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            visualTransformation = if (confirmPassVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = fieldContainerColor,
+                                unfocusedContainerColor = fieldContainerColor,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 if (editState.errorMessage != null) {
@@ -765,12 +966,85 @@ private fun EditProfilContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        // --- ZONA BERBAHAYA: HAPUS AKUN PERMANEN / RESET AKUN TAMU ---
+        Spacer(modifier = Modifier.height(26.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Zona Berbahaya",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Text(
+                    text = if (isGuestAccount) {
+                        "Menghapus dan mengatur ulang seluruh kelas, tugas, catatan, serta riwayat Pomodoro pada Mode Tamu ke kondisi awal."
+                    } else {
+                        "Menghapus akun beserta seluruh kelas, tugas, catatan, dan riwayat Pomodoro secara permanen dari perangkat ini."
+                    },
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                OutlinedButton(
+                    onClick = onRequestDeleteAccount,
+                    enabled = !editState.isSaving,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteForever,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isGuestAccount) "Reset Data Akun Tamu" else "Hapus Akun Permanen",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
 // =========================================================================
-// 3. HALAMAN PENGATURAN NOTIFIKASI (TERHUBUNG PENUH KE SISTEM NOTIFIKASI)
+// 3. HALAMAN PENGATURAN NOTIFIKASI
 // =========================================================================
 
 @Composable

@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -12,9 +14,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
@@ -38,6 +45,8 @@ fun RegisterScreen(
     var confirmPassVisible by remember { mutableStateOf(false) }
 
     val uiState by viewModel.uiState.collectAsState()
+    val scrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
@@ -51,9 +60,10 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Center
+                .imePadding()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.Top
         ) {
             Text(
                 text = buildAnnotatedString {
@@ -64,7 +74,7 @@ fun RegisterScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text("Buat Akun Baru", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -74,30 +84,71 @@ fun RegisterScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // Nama Lengkap
-            Text("Nama Lengkap", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            // Nama Lengkap (Maksimal 45 karakter)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Nama Lengkap", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    text = "${namaLengkap.length}/${AuthViewModel.MAX_NAMA_LENGTH}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = namaLengkap,
-                onValueChange = { namaLengkap = it },
+                onValueChange = {
+                    if (it.length <= AuthViewModel.MAX_NAMA_LENGTH) namaLengkap = it
+                },
                 placeholder = { Text("Masukkan Nama Lengkap") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // NIM
-            Text("NIM", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            // NIM (Hanya angka, maksimal 15 digit)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("NIM", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    text = "${nim.length}/${AuthViewModel.MAX_NIM_LENGTH}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = nim,
-                onValueChange = { nim = it },
+                onValueChange = { input ->
+                    val digitsOnly = input.filter { it.isDigit() }
+                    if (digitsOnly.length <= AuthViewModel.MAX_NIM_LENGTH) nim = digitsOnly
+                },
                 placeholder = { Text("Masukkan Nomor Induk Mahasiswa") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -109,9 +160,16 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = { if (it.length <= 60) email = it },
                 placeholder = { Text("Masukkan Email Kampus atau Pribadi") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -123,10 +181,19 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
-                placeholder = { Text("Buat Password") },
+                onValueChange = {
+                    if (it.length <= AuthViewModel.MAX_PASSWORD_LENGTH) password = it
+                },
+                placeholder = { Text("Minimal 6 karakter") },
                 singleLine = true,
                 visualTransformation = if (passVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                ),
                 trailingIcon = {
                     IconButton(onClick = { passVisible = !passVisible }) {
                         Icon(
@@ -146,10 +213,22 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = konfirmasiPassword,
-                onValueChange = { konfirmasiPassword = it },
+                onValueChange = {
+                    if (it.length <= AuthViewModel.MAX_PASSWORD_LENGTH) konfirmasiPassword = it
+                },
                 placeholder = { Text("Ulangi Password") },
                 singleLine = true,
                 visualTransformation = if (confirmPassVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        viewModel.register(namaLengkap, nim, email, password, konfirmasiPassword)
+                    }
+                ),
                 trailingIcon = {
                     IconButton(onClick = { confirmPassVisible = !confirmPassVisible }) {
                         Icon(
@@ -175,7 +254,10 @@ fun RegisterScreen(
 
             // Tombol Buat Akun
             Button(
-                onClick = { viewModel.register(namaLengkap, nim, email, password, konfirmasiPassword) },
+                onClick = {
+                    focusManager.clearFocus()
+                    viewModel.register(namaLengkap, nim, email, password, konfirmasiPassword)
+                },
                 enabled = !uiState.isLoading,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
@@ -184,7 +266,10 @@ fun RegisterScreen(
                     .height(52.dp)
             ) {
                 if (uiState.isLoading) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
                 } else {
                     Text("Buat Akun", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
@@ -213,6 +298,8 @@ fun RegisterScreen(
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

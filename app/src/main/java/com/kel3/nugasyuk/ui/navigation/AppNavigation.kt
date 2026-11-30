@@ -12,10 +12,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.kel3.nugasyuk.ui.components.*
 import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
 import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
 import com.kel3.nugasyuk.ui.screens.beranda.BerandaScreen
@@ -25,8 +27,9 @@ import com.kel3.nugasyuk.ui.screens.kelasku.CatatanEditorScreen
 import com.kel3.nugasyuk.ui.screens.kelasku.DetailKelasScreen
 import com.kel3.nugasyuk.ui.screens.kelasku.KelaskuScreen
 import com.kel3.nugasyuk.ui.screens.notifikasi.NotifikasiScreen
-import com.kel3.nugasyuk.ui.screens.riwayat.RiwayatScreen
 import com.kel3.nugasyuk.ui.screens.profil.ProfilScreen
+import com.kel3.nugasyuk.ui.screens.riwayat.RiwayatScreen
+
 sealed class Screen(val route: String) {
     data object Login : Screen("login")
     data object Register : Screen("register")
@@ -184,12 +187,22 @@ fun MainScaffold(
     onOpenNotifikasi: () -> Unit,
     onOpenCatatanDetail: (kelasId: Int, catatanId: Int) -> Unit,
     onOpenCatatanEditor: (kelasId: Int, catatanId: Int?) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    coachMarkViewModel: CoachMarkViewModel = hiltViewModel()
 ) {
     val bottomNavController = rememberNavController()
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var openAddKelasTrigger by remember { mutableStateOf(false) }
+
+    val shouldShowTutorial by coachMarkViewModel.shouldShowTutorial.collectAsState()
+    val coachMarkState = remember { CoachMarkState() }
+
+    LaunchedEffect(shouldShowTutorial) {
+        if (shouldShowTutorial && coachMarkState.currentStep == null) {
+            coachMarkState.startIntro()
+        }
+    }
 
     val navigateToTab: (String) -> Unit = { route ->
         bottomNavController.navigate(route) {
@@ -208,80 +221,132 @@ fun MainScaffold(
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                BottomNavItem.entries.forEach { item ->
-                    val selected = currentRoute == item.route
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { navigateToTab(item.route) },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label
+    CompositionLocalProvider(LocalCoachMarkState provides coachMarkState) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        BottomNavItem.entries.forEach { item ->
+                            val selected = currentRoute == item.route
+                            val itemModifier = if (item == BottomNavItem.Kelasku) {
+                                Modifier.coachMarkTarget(CoachMarkTargetId.TAB_KELASKU)
+                            } else {
+                                Modifier
+                            }
+
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateToTab(item.route) },
+                                modifier = itemModifier,
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = item.label,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                )
                             )
-                        },
-                        label = {
-                            Text(
-                                text = item.label,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                NavHost(
+                    navController = bottomNavController,
+                    startDestination = BottomNavItem.Beranda.route,
+                    modifier = Modifier.padding(innerPadding)
+                ) {
+                    composable(BottomNavItem.Beranda.route) {
+                        BerandaScreen(
+                            onNavigateToFokus = { navigateToTab(BottomNavItem.Fokus.route) },
+                            onNavigateToKelasku = {
+                                openAddKelasTrigger = false
+                                navigateToTab(BottomNavItem.Kelasku.route)
+                            },
+                            onTambahKelas = {
+                                openAddKelasTrigger = true
+                                navigateToTab(BottomNavItem.Kelasku.route)
+                            },
+                            onNavigateToDetailKelas = onNavigateToDetailKelas,
+                            onOpenNotifikasi = onOpenNotifikasi
                         )
-                    )
+                    }
+                    composable(BottomNavItem.Kelasku.route) {
+                        KelaskuScreen(
+                            openAddSheetInitially = openAddKelasTrigger,
+                            onAddSheetConsumed = { openAddKelasTrigger = false },
+                            onNavigateToDetailKelas = onNavigateToDetailKelas
+                        )
+                    }
+                    composable(BottomNavItem.Fokus.route) {
+                        FokusScreen(
+                            onOpenCatatanDetail = onOpenCatatanDetail,
+                            onOpenCatatanEditor = onOpenCatatanEditor
+                        )
+                    }
+                    composable(BottomNavItem.Riwayat.route) {
+                        RiwayatScreen(
+                            onNavigateToDetailKelas = onNavigateToDetailKelas
+                        )
+                    }
+                    composable(BottomNavItem.Profil.route) {
+                        ProfilScreen(
+                            onOpenNotifikasi = onOpenNotifikasi,
+                            onLogout = onLogout
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = bottomNavController,
-            startDestination = BottomNavItem.Beranda.route,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(BottomNavItem.Beranda.route) {
-                BerandaScreen(
-                    onNavigateToFokus = { navigateToTab(BottomNavItem.Fokus.route) },
-                    onNavigateToKelasku = {
-                        openAddKelasTrigger = false
-                        navigateToTab(BottomNavItem.Kelasku.route)
-                    },
-                    onTambahKelas = {
-                        openAddKelasTrigger = true
-                        navigateToTab(BottomNavItem.Kelasku.route)
-                    },
-                    onNavigateToDetailKelas = onNavigateToDetailKelas,
-                    onOpenNotifikasi = onOpenNotifikasi
-                )
-            }
-            composable(BottomNavItem.Kelasku.route) {
-                KelaskuScreen(
-                    openAddSheetInitially = openAddKelasTrigger,
-                    onAddSheetConsumed = { openAddKelasTrigger = false },
-                    onNavigateToDetailKelas = onNavigateToDetailKelas
-                )
-            }
-            composable(BottomNavItem.Fokus.route) {
-                FokusScreen(
-                    onOpenCatatanDetail = onOpenCatatanDetail,
-                    onOpenCatatanEditor = onOpenCatatanEditor
-                )
-            }
-            composable(BottomNavItem.Riwayat.route) {
-                RiwayatScreen(
-                    onNavigateToDetailKelas = onNavigateToDetailKelas
-                )
-            }
-            composable(BottomNavItem.Profil.route) {
-                ProfilScreen(
-                    onOpenNotifikasi = onOpenNotifikasi,
-                    onLogout = onLogout
-                )
-            }
+
+            // Overlay Asisten Coach Mark (Step 0 - Step 6)
+            CoachMarkOverlay(
+                state = coachMarkState,
+                onStepAction = { step ->
+                    when (step) {
+                        0 -> {
+                            navigateToTab(BottomNavItem.Beranda.route)
+                            coachMarkState.startWalkthrough()
+                        }
+                        1 -> {
+                            navigateToTab(BottomNavItem.Kelasku.route)
+                            coachMarkState.nextStep()
+                        }
+                        2 -> {
+                            coachMarkState.nextStep()
+                        }
+                        3 -> {
+                            navigateToTab(BottomNavItem.Fokus.route)
+                            coachMarkState.nextStep()
+                        }
+                        4 -> {
+                            coachMarkState.nextStep()
+                        }
+                        5 -> {
+                            navigateToTab(BottomNavItem.Profil.route)
+                            coachMarkState.nextStep()
+                        }
+                        6 -> {
+                            coachMarkState.dismiss()
+                            coachMarkViewModel.markTutorialCompleted()
+                            navigateToTab(BottomNavItem.Beranda.route)
+                        }
+                    }
+                },
+                onCompleteOrSkip = {
+                    coachMarkState.dismiss()
+                    coachMarkViewModel.markTutorialCompleted()
+                    navigateToTab(BottomNavItem.Beranda.route)
+                }
+            )
         }
     }
 }

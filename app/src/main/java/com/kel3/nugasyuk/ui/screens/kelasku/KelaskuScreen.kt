@@ -1,7 +1,6 @@
 package com.kel3.nugasyuk.ui.screens.kelasku
 
 import android.graphics.BitmapFactory
-import com.kel3.nugasyuk.data.local.LocalMediaStorage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,11 +36,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.kel3.nugasyuk.data.local.LocalMediaStorage
 import com.kel3.nugasyuk.data.local.entity.KelasEntity
+import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
 import com.kel3.nugasyuk.ui.components.KelasColorOption
 import com.kel3.nugasyuk.ui.components.KelasIconOption
 import com.kel3.nugasyuk.ui.components.KelasLogoBox
 import com.kel3.nugasyuk.ui.components.SEMESTER_OPTIONS
+import com.kel3.nugasyuk.ui.components.coachMarkTarget
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +76,6 @@ fun KelaskuScreen(
         )
     }
 
-    // Menggunakan satu LazyColumn agar seluruh halaman dapat di-scroll dengan lancar di mode landscape
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -110,7 +112,9 @@ fun KelaskuScreen(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier
+                        .size(46.dp)
+                        .coachMarkTarget(CoachMarkTargetId.ADD_KELAS_BTN)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = "Tambah Kelas")
                 }
@@ -236,7 +240,9 @@ fun KelaskuScreen(
         if (state.filteredKelas.isEmpty()) {
             item {
                 Spacer(modifier = Modifier.height(16.dp))
-                EmptyKelasState(onTambahClick = { showAddSheet = true })
+                Box(modifier = Modifier.coachMarkTarget(CoachMarkTargetId.KELAS_LIST_AREA)) {
+                    EmptyKelasState(onTambahClick = { showAddSheet = true })
+                }
             }
         } else {
             item {
@@ -261,12 +267,20 @@ fun KelaskuScreen(
                 }
             }
 
-            items(state.filteredKelas, key = { it.kelas.id }) { item ->
-                KelaskuCardItem(
-                    item = item,
-                    isDark = state.isDarkMode,
-                    onClick = { onNavigateToDetailKelas(item.kelas.id) }
-                )
+            itemsIndexed(state.filteredKelas, key = { _, item -> item.kelas.id }) { index, item ->
+                Box(
+                    modifier = if (index == 0) {
+                        Modifier.coachMarkTarget(CoachMarkTargetId.KELAS_LIST_AREA)
+                    } else {
+                        Modifier
+                    }
+                ) {
+                    KelaskuCardItem(
+                        item = item,
+                        isDark = state.isDarkMode,
+                        onClick = { onNavigateToDetailKelas(item.kelas.id) }
+                    )
+                }
             }
         }
     }
@@ -400,7 +414,7 @@ private fun KelaskuCardItem(
             ) {
                 Text(
                     text = if (item.totalTugas == 0) "Belum ada tugas"
-                    else "${item.tugasSelesai} dari ${item.totalTugas} tugas",
+                    else "${item.tugasSelesai} dari${item.totalTugas} tugas",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -563,7 +577,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Semester Dropdown (Semester 1 - Semester 8)
             Text("Semester", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(6.dp))
             Box {
@@ -598,7 +611,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Nama Mata Kuliah
             Text("Nama Mata Kuliah", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
@@ -612,7 +624,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Dosen Pengampu
             Text("Dosen Pengampu", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
@@ -626,7 +637,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Pilih Logo Kelas (Ikon Vektor atau Upload Foto 256x256)
             Text("Pilih Logo Kelas", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
                 "Pilih ikon bawaan atau unggah foto logo (otomatis dikompres 256x256 px).",
@@ -635,7 +645,6 @@ fun KelasFormBottomSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Baris Upload Foto Custom
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -701,7 +710,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Grid 6 Ikon Bawaan
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -740,7 +748,6 @@ fun KelasFormBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Warna Label (8 Pilihan Warna)
             Text("Warna Label", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(modifier = Modifier.height(10.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

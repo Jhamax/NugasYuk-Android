@@ -24,6 +24,9 @@ interface UserDao {
     @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
     suspend fun getUserByIdSync(userId: Int): UserEntity?
 
+    @Query("SELECT * FROM users ORDER BY id DESC")
+    fun getAllUsers(): Flow<List<UserEntity>>
+
     @Query("UPDATE users SET namaLengkap = :namaLengkap, passwordHash = :passwordHash, fotoUri = :fotoUri WHERE id = :userId")
     suspend fun updateUserProfile(
         userId: Int,
@@ -32,4 +35,6 @@ interface UserDao {
         fotoUri: String?
     )
 
+    @Query("DELETE FROM users WHERE id = :userId")
+    suspend fun deleteUserById(userId: Int)
 }

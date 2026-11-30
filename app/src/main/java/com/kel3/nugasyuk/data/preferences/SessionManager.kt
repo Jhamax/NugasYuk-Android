@@ -24,6 +24,9 @@ class SessionManager @Inject constructor(
         private val KEY_NOTIF_TUGAS_SELESAI = booleanPreferencesKey("notif_tugas_selesai")
         private val KEY_NOTIF_FOKUS_POMODORO = booleanPreferencesKey("notif_fokus_pomodoro")
         private val KEY_NOTIF_GETAR_PERANGKAT = booleanPreferencesKey("notif_getar_perangkat")
+
+        private fun tutorialKeyForUser(userId: Int) =
+            booleanPreferencesKey("has_seen_tutorial_user_$userId")
     }
 
     val loggedInUserId: Flow<Int?> = context.dataStore.data.map { prefs ->
@@ -49,6 +52,16 @@ class SessionManager @Inject constructor(
 
     val notifGetarPerangkat: Flow<Boolean> = context.dataStore.data.map {
         it[KEY_NOTIF_GETAR_PERANGKAT] ?: true
+    }
+
+    fun hasSeenTutorial(userId: Int): Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[tutorialKeyForUser(userId)] ?: false
+    }
+
+    suspend fun setHasSeenTutorial(userId: Int, seen: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[tutorialKeyForUser(userId)] = seen
+        }
     }
 
     suspend fun saveUserSession(userId: Int) {

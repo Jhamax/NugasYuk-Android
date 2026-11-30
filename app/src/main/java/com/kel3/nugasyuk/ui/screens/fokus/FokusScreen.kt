@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +38,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
 import com.kel3.nugasyuk.ui.components.KelasColorOption
+import com.kel3.nugasyuk.ui.components.LocalCoachMarkState
+import com.kel3.nugasyuk.ui.components.coachMarkTarget
 import com.kel3.nugasyuk.ui.theme.LabelGreen
 import com.kel3.nugasyuk.ui.theme.LabelGreenBg
 import java.text.SimpleDateFormat
@@ -52,6 +56,17 @@ fun FokusScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
+    val listState = rememberLazyListState()
+    val coachMarkState = LocalCoachMarkState.current
+
+    // Auto-scroll ke bagian Catatan Cepat (item index 4) saat Coach Mark masuk Langkah 5
+    LaunchedEffect(coachMarkState?.currentStep) {
+        if (coachMarkState?.currentStep == 5) {
+            listState.animateScrollToItem(index = 4)
+        } else if (coachMarkState?.currentStep == 4) {
+            listState.animateScrollToItem(index = 0)
+        }
+    }
 
     var showDurationDialog by remember { mutableStateOf(false) }
     var showKelasSelectorSheet by remember { mutableStateOf(false) }
@@ -333,13 +348,14 @@ fun FokusScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. HEADER & RINGKASAN FOKUS HARI INI
+        // 1. HEADER & RINGKASAN FOKUS HARI INI (index 0)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -414,7 +430,7 @@ fun FokusScreen(
             }
         }
 
-        // 2. BANNER STATUS SESI & TARGET MATA KULIAH
+        // 2. BANNER STATUS SESI & TARGET MATA KULIAH (index 1)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (bannerIcon, bannerText, bannerBg, bannerTint) = when {
@@ -531,12 +547,13 @@ fun FokusScreen(
             }
         }
 
-        // 3. CIRCULAR TIMER & INDIKATOR SIKLUS
+        // 3. CIRCULAR TIMER & INDIKATOR SIKLUS (index 2 - TARGET COACH MARK STEP 4)
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 4.dp)
+                    .coachMarkTarget(CoachMarkTargetId.POMODORO_TIMER),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -681,7 +698,7 @@ fun FokusScreen(
             }
         }
 
-        // 4. PILIH MODE (FOKUS VS ISTIRAHAT)
+        // 4. PILIH MODE (FOKUS VS ISTIRAHAT) (index 3)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -771,9 +788,12 @@ fun FokusScreen(
             }
         }
 
-        // 5. CATATAN CEPAT (MENDUKUNG CATATAN UMUM & KELAS + SEARCH & FILTER)
+        // 5. CATATAN CEPAT (index 4 - TARGET COACH MARK STEP 5)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.coachMarkTarget(CoachMarkTargetId.POMODORO_CATATAN)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1049,7 +1069,7 @@ fun FokusScreen(
             }
         }
 
-        // 6. DAFTAR HASIL CATATAN
+        // 6. DAFTAR HASIL CATATAN (index 5)
         if (state.totalCatatanCount == 0) {
             item {
                 Surface(
