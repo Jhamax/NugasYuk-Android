@@ -48,6 +48,15 @@ interface ProduktifDao {
     @Query("SELECT * FROM tugas WHERE kelasId = :kelasId ORDER BY isSelesai ASC, deadlineTimestamp ASC")
     fun getTugasByKelas(kelasId: Int): Flow<List<TugasEntity>>
 
+    @Query("SELECT * FROM tugas WHERE kelasId = :kelasId AND isSelesai = 0")
+    suspend fun getActiveTugasByKelasSync(kelasId: Int): List<TugasEntity>
+
+    @Query("DELETE FROM tugas WHERE kelasId = :kelasId AND isSelesai = 0")
+    suspend fun deleteActiveTugasByKelas(kelasId: Int)
+
+    @Query("DELETE FROM tugas WHERE userId = :userId AND isSelesai = 1")
+    suspend fun deleteAllCompletedTugas(userId: Int)
+
     @Query("UPDATE tugas SET isSelesai = :isSelesai, completedTimestamp = :completedAt WHERE id = :tugasId")
     suspend fun updateStatusTugas(tugasId: Int, isSelesai: Boolean, completedAt: Long?)
 
@@ -61,6 +70,9 @@ interface ProduktifDao {
     @Delete
     suspend fun deleteCatatan(catatan: CatatanEntity)
 
+    @Query("DELETE FROM catatan WHERE kelasId = :kelasId")
+    suspend fun deleteCatatanByKelas(kelasId: Int)
+
     @Query("SELECT * FROM catatan WHERE userId = :userId ORDER BY updatedAt DESC")
     fun getCatatanByUser(userId: Int): Flow<List<CatatanEntity>>
 
@@ -73,6 +85,12 @@ interface ProduktifDao {
     // --- SESI FOKUS (POMODORO) ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFocusSession(session: FocusSessionEntity)
+
+    @Delete
+    suspend fun deleteFocusSession(session: FocusSessionEntity)
+
+    @Query("DELETE FROM focus_sessions WHERE userId = :userId")
+    suspend fun deleteAllFocusSessions(userId: Int)
 
     @Query("SELECT * FROM focus_sessions WHERE userId = :userId ORDER BY completedAt DESC")
     fun getFocusSessionsByUser(userId: Int): Flow<List<FocusSessionEntity>>

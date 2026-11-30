@@ -26,6 +26,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
 import com.kel3.nugasyuk.notification.TaskNotificationHelper
 import com.kel3.nugasyuk.ui.theme.*
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,6 +48,10 @@ fun NotifikasiScreen(
     val state by viewModel.uiState.collectAsState()
     var activeFilter by remember { mutableStateOf(NotifFilterTab.SEMUA) }
     var showClearAllDialog by remember { mutableStateOf(false) }
+    var showDeleteSelectedDialog by remember { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val filteredList = remember(state.allNotifikasi, activeFilter) {
         when (activeFilter) {
@@ -57,6 +62,54 @@ fun NotifikasiScreen(
     }
 
     val dateTimeFmt = remember { SimpleDateFormat("d MMM yyyy • HH.mm", Locale("id", "ID")) }
+
+    // Dialog Konfirmasi Hapus Notifikasi yang Dipilih (Selection Mode)
+    if (showDeleteSelectedDialog) {
+        val selectedCount = state.selectedIds.size
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectedDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    text = "Hapus $selectedCount Notifikasi?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "$selectedCount notifikasi yang dipilih akan dihapus secara permanen.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteSelectedDialog = false
+                        viewModel.deleteSelected()
+                        scope.launch {
+                            snackbarHostState.showSnackbar("$selectedCount notifikasi dihapus")
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Hapus", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
 
     // Dialog Konfirmasi Hapus Semua Notifikasi
     if (showClearAllDialog) {
@@ -103,6 +156,7 @@ fun NotifikasiScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -195,8 +249,9 @@ fun NotifikasiScreen(
                             Text("Tandai Dibaca", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
+                        // Tampilkan dialog konfirmasi sebelum menghapus notifikasi terpilih
                         OutlinedButton(
-                            onClick = { viewModel.deleteSelected() },
+                            onClick = { showDeleteSelectedDialog = true },
                             shape = CircleShape,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
@@ -304,11 +359,16 @@ fun NotifikasiScreen(
                                 if (!notif.isRead) {
                                     viewModel.markAsRead(notif.id)
                                 }
-                                // Arahkan sesuai tipe informasi notifikasi
                                 if (notif.tipe == TaskNotificationHelper.TYPE_COMPLETED) {
                                     onNavigateToRiwayat()
                                 } else if (notif.kelasId != null && notif.kelasId > 0) {
-                                    onNavigateToDetailKelas(notif.kelasId)
+                                    if (state.existingKelasIds.contains(notif.kelasId)) {
+                                        onNavigateToDetailKelas(notif.kelasId)
+                                    } else {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Mata kuliah untuk notifikasi ini telah dihapus")
+                                        }
+                                    }
                                 }
                             }
                         },

@@ -13,6 +13,7 @@ import javax.inject.Inject
 
 data class NotifikasiUiState(
     val allNotifikasi: List<NotifikasiEntity> = emptyList(),
+    val existingKelasIds: Set<Int> = emptySet(),
     val unreadCount: Int = 0,
     val selectedIds: Set<Int> = emptySet(),
     val isSelectionMode: Boolean = false,
@@ -42,10 +43,15 @@ class NotifikasiViewModel @Inject constructor(
             flowOf(NotifikasiUiState(isDarkMode = isDark))
         } else {
             currentUserId = userId
-            produktifDao.getNotifikasiByUser(userId).map { list ->
+            combine(
+                produktifDao.getNotifikasiByUser(userId),
+                produktifDao.getKelasByUser(userId)
+            ) { list, kelasList ->
                 val validSelected = selected.filter { id -> list.any { it.id == id } }.toSet()
+                val activeKelasIds = kelasList.map { it.id }.toSet()
                 NotifikasiUiState(
                     allNotifikasi = list,
+                    existingKelasIds = activeKelasIds,
                     unreadCount = list.count { !it.isRead },
                     selectedIds = validSelected,
                     isSelectionMode = selectionMode,

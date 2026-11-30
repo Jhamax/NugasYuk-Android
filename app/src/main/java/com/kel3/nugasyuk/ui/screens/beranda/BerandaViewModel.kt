@@ -67,9 +67,12 @@ class BerandaViewModel @Inject constructor(
                         ?.takeIf { it.isNotBlank() }
                         ?: "Mahasiswa"
 
-                    val selesai = tugasList.count { it.isSelesai }
-                    val total = tugasList.size
                     val kelasMap = kelasList.associateBy { it.id }
+
+                    // Hanya hitung tugas yang selesai ATAU tugas aktif yang kelasnya masih tersedia
+                    val validTugasList = tugasList.filter { it.isSelesai || kelasMap.containsKey(it.kelasId) }
+                    val selesai = validTugasList.count { it.isSelesai }
+                    val total = validTugasList.size
 
                     val kelasProgress = kelasList.map { kelas ->
                         val tugasKelas = tugasList.filter { it.kelasId == kelas.id }
@@ -79,13 +82,14 @@ class BerandaViewModel @Inject constructor(
                         KelasWithProgress(kelas, persen)
                     }
 
+                    // Hanya tampilkan deadline mendesak dari kelas yang masih aktif/ada
                     val mendesak = tugasList
-                        .filter { !it.isSelesai }
+                        .filter { !it.isSelesai && kelasMap.containsKey(it.kelasId) }
                         .take(5)
                         .map { tugas ->
                             DeadlineTugasUiModel(
                                 tugas = tugas,
-                                namaKelas = kelasMap[tugas.kelasId]?.namaKelas ?: "Mata Kuliah"
+                                namaKelas = kelasMap[tugas.kelasId]!!.namaKelas
                             )
                         }
 

@@ -157,7 +157,15 @@ class DetailKelasViewModel @Inject constructor(
     fun hapusKelas() {
         val kelas = uiState.value.kelas ?: return
         viewModelScope.launch {
-            uiState.value.tugasList.forEach { taskNotificationHelper.cancelTaskReminders(it.id) }
+            // 1. Batalkan seluruh alarm notifikasi untuk tugas aktif pada kelas ini
+            val activeTugas = produktifDao.getActiveTugasByKelasSync(kelas.id)
+            activeTugas.forEach { taskNotificationHelper.cancelTaskReminders(it.id) }
+
+            // 2. Hapus tugas aktif & catatan milik kelas (tugas yang sudah selesai tetap disimpan untuk Riwayat)
+            produktifDao.deleteActiveTugasByKelas(kelas.id)
+            produktifDao.deleteCatatanByKelas(kelas.id)
+
+            // 3. Hapus data kelas
             produktifDao.deleteKelas(kelas)
             _isDeleted.value = true
         }
