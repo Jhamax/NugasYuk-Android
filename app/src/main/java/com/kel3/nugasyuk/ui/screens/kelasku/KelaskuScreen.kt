@@ -414,7 +414,7 @@ private fun KelaskuCardItem(
             ) {
                 Text(
                     text = if (item.totalTugas == 0) "Belum ada tugas"
-                    else "${item.tugasSelesai} dari${item.totalTugas} tugas",
+                    else "${item.tugasSelesai} dari ${item.totalTugas} tugas",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
