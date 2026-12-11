@@ -98,7 +98,7 @@ Agar kolaborasi berjalan lancar tanpa konflik kode:
    * Buat *branch* baru dari `dev` sesuai fitur yang dikerjakan:
      * `dev-faishal`
      * `dev-rifki`
-     * `dev-naufal`
+     * `dev-naufald`
      * `dev-rahman`
    * Gunakan format pesan *commit* yang jelas (`feat:`, `fix:`, `ui:`, `chore:`):
      ```bash
