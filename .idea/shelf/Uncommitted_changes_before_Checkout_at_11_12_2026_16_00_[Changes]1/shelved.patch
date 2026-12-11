@@ -1,0 +1,144 @@
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaViewModel.kt	(date 1796976405417)
+@@ -1,13 +1,13 @@
+-package com.kel3.nugasyuk.ui.screens.beranda
++package app.project.nugaskuy.ui.screens.beranda
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.dao.UserDao
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
+-import com.kel3.nugasyuk.notification.TaskNotificationHelper
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.dao.UserDao
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
++import app.project.nugaskuy.notification.TaskNotificationHelper
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.*
+@@ -26,6 +26,7 @@
+ 
+ data class BerandaUiState(
+     val namaUser: String = "Mahasiswa",
++    val fotoUri: String? = null,
+     val isDarkMode: Boolean = false,
+     val unreadNotifCount: Int = 0,
+     val streakHari: Int = 0,
+@@ -95,6 +96,7 @@
+ 
+                     BerandaUiState(
+                         namaUser = namaDepan,
++                        fotoUri = user?.fotoUri,
+                         isDarkMode = isDark,
+                         unreadNotifCount = unreadCount,
+                         streakHari = if (selesai > 0) 1 else 0,
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/beranda/BerandaScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/beranda/BerandaScreen.kt	(date 1796976564157)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.beranda
++package app.project.nugaskuy.ui.screens.beranda
+ 
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.background
+@@ -25,12 +25,17 @@
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.ui.components.KelasColorOption
+-import com.kel3.nugasyuk.ui.components.KelasLogoBox
+-import com.kel3.nugasyuk.ui.theme.*
++import app.project.nugaskuy.ui.components.KelasColorOption
++import app.project.nugaskuy.ui.components.KelasLogoBox
++import app.project.nugaskuy.ui.theme.*
+ import java.text.SimpleDateFormat
+ import java.util.*
+ import java.util.concurrent.TimeUnit
++import android.graphics.BitmapFactory
++import androidx.compose.foundation.Image
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.layout.ContentScale
++import java.io.File
+ 
+ @Composable
+ fun BerandaScreen(
+@@ -54,6 +59,7 @@
+         item {
+             HeaderSection(
+                 namaUser = state.namaUser,
++                fotoUri = state.fotoUri,
+                 isDarkMode = state.isDarkMode,
+                 unreadNotifCount = state.unreadNotifCount,
+                 onToggleTheme = { viewModel.toggleDarkMode() },
+@@ -138,11 +144,21 @@
+ @Composable
+ private fun HeaderSection(
+     namaUser: String,
++    fotoUri: String?,
+     isDarkMode: Boolean,
+     unreadNotifCount: Int,
+     onToggleTheme: () -> Unit,
+     onOpenNotifikasi: () -> Unit
+ ) {
++    val profileBitmap = remember(fotoUri) {
++        if (!fotoUri.isNullOrBlank()) {
++            val file = File(fotoUri)
++            if (file.exists()) {
++                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
++            } else null
++        } else null
++    }
++
+     Row(
+         modifier = Modifier.fillMaxWidth(),
+         verticalAlignment = Alignment.CenterVertically,
+@@ -159,12 +175,21 @@
+                     .background(MaterialTheme.colorScheme.primaryContainer),
+                 contentAlignment = Alignment.Center
+             ) {
+-                Text(
+-                    text = namaUser.take(1).uppercase(),
+-                    fontSize = 20.sp,
+-                    fontWeight = FontWeight.Bold,
+-                    color = MaterialTheme.colorScheme.primary
+-                )
++                if (profileBitmap != null) {
++                    Image(
++                        bitmap = profileBitmap,
++                        contentDescription = "Foto Profil",
++                        contentScale = ContentScale.Crop,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                } else {
++                    Text(
++                        text = namaUser.take(1).uppercase(),
++                        fontSize = 20.sp,
++                        fontWeight = FontWeight.Bold,
++                        color = MaterialTheme.colorScheme.primary
++                    )
++                }
+             }
+ 
+             Spacer(modifier = Modifier.width(12.dp))
+@@ -234,7 +259,6 @@
+         }
+     }
+ }
+-
+ @Composable
+ private fun QuickActionSection(
+     onMulaiFokus: () -> Unit,

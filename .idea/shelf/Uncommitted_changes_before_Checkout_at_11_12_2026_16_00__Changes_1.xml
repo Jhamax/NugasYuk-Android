@@ -1,0 +1,9 @@
+<changelist name="Uncommitted_changes_before_Checkout_at_11_12_2026_16_00_[Changes]1" date="1796979652390" recycled="true" deleted="true">
+  <option name="PATH" value="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Checkout_at_11_12_2026_16_00_[Changes]1/shelved.patch" />
+  <option name="DESCRIPTION" value="Uncommitted changes before Checkout at 11/12/2026 16:00 [Changes]" />
+  <binary>
+    <option name="BEFORE_PATH" value="app/src/main/java/com/kel3/nugasyuk/ui/components/.gitkeep" />
+    <option name="AFTER_PATH" value="app/src/main/java/app/project/nugaskuy/ui/components/.gitkeep" />
+    <option name="SHELVED_PATH" value="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Checkout_at_11_12_2026_16_00_[Changes]1/.gitkeep" />
+  </binary>
+</changelist>

@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.kel3.nugasyuk"
+    namespace = "app.project.nugaskuy"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.kel3.nugasyuk"
+        applicationId = "app.project.nugaskuy"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

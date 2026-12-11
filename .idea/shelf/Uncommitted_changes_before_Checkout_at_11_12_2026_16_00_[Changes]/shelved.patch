@@ -1,0 +1,1137 @@
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilScreen.kt	(date 1796972499191)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.profil
++package app.project.nugaskuy.ui.screens.profil
+ 
+ import android.content.Context
+ import android.content.Intent
+@@ -16,6 +16,7 @@
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+@@ -51,10 +52,10 @@
+ import androidx.core.graphics.drawable.toBitmap
+ import androidx.core.net.toUri
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.R
+-import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
+-import com.kel3.nugasyuk.ui.components.coachMarkTarget
+-import com.kel3.nugasyuk.ui.screens.auth.AuthViewModel
++import app.project.nugaskuy.R
++import app.project.nugaskuy.ui.components.CoachMarkTargetId
++import app.project.nugaskuy.ui.components.coachMarkTarget
++import app.project.nugaskuy.ui.screens.auth.AuthViewModel
+ import java.io.File
+ 
+ private enum class ProfilSubScreen {
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/AppDatabase.kt
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/AppDatabase.kt b/app/src/main/java/com/kel3/nugasyuk/data/local/AppDatabase.kt
+deleted file mode 100644
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/AppDatabase.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ /dev/null	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
+@@ -1,29 +0,0 @@
+-package com.kel3.nugasyuk.data.local
+-
+-import androidx.room.Database
+-import androidx.room.RoomDatabase
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.dao.UserDao
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
+-
+-@Database(
+-    entities = [
+-        UserEntity::class,
+-        KelasEntity::class,
+-        TugasEntity::class,
+-        CatatanEntity::class,
+-        FocusSessionEntity::class,
+-        NotifikasiEntity::class
+-    ],
+-    version = 6,
+-    exportSchema = false
+-)
+-abstract class AppDatabase : RoomDatabase() {
+-    abstract fun userDao(): UserDao
+-    abstract fun produktifDao(): ProduktifDao
+-}
+\ No newline at end of file
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusScreen.kt	(date 1796972527658)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.fokus
++package app.project.nugaskuy.ui.screens.fokus
+ 
+ import android.Manifest
+ import android.content.pm.PackageManager
+@@ -37,13 +37,13 @@
+ import androidx.compose.ui.unit.sp
+ import androidx.core.content.ContextCompat
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
+-import com.kel3.nugasyuk.ui.components.KelasColorOption
+-import com.kel3.nugasyuk.ui.components.LocalCoachMarkState
+-import com.kel3.nugasyuk.ui.components.coachMarkTarget
+-import com.kel3.nugasyuk.ui.theme.LabelGreen
+-import com.kel3.nugasyuk.ui.theme.LabelGreenBg
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.ui.components.CoachMarkTargetId
++import app.project.nugaskuy.ui.components.KelasColorOption
++import app.project.nugaskuy.ui.components.LocalCoachMarkState
++import app.project.nugaskuy.ui.components.coachMarkTarget
++import app.project.nugaskuy.ui.theme.LabelGreen
++import app.project.nugaskuy.ui.theme.LabelGreenBg
+ import java.text.SimpleDateFormat
+ import java.util.*
+ 
+@@ -1135,7 +1135,7 @@
+                 }
+             }
+         } else {
+-            items(displayedCatatan, key = { it.id }) { catatan ->
++            items(items = displayedCatatan, key = { it.id }) { catatan ->
+                 val isCatatanUmum = catatan.kelasId == 0
+                 val kelasTerkait = if (!isCatatanUmum) state.kelasList.find { it.id == catatan.kelasId } else null
+                 val (accent, bg) = if (isCatatanUmum) {
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/PomodoroFeedbackManager.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/PomodoroFeedbackManager.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/PomodoroFeedbackManager.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/PomodoroFeedbackManager.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/fokus/PomodoroFeedbackManager.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/PomodoroFeedbackManager.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/PomodoroFeedbackManager.kt	(date 1796972266468)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.fokus
++package app.project.nugaskuy.ui.screens.fokus
+ 
+ import android.Manifest
+ import android.app.NotificationChannel
+@@ -13,9 +13,9 @@
+ import androidx.core.app.NotificationCompat
+ import androidx.core.app.NotificationManagerCompat
+ import androidx.core.content.ContextCompat
+-import com.kel3.nugasyuk.MainActivity
+-import com.kel3.nugasyuk.R
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.MainActivity
++import app.project.nugaskuy.R
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.qualifiers.ApplicationContext
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/LoginScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/LoginScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/LoginScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/LoginScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/auth/LoginScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/LoginScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/LoginScreen.kt	(date 1796972513886)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.auth
++package app.project.nugaskuy.ui.screens.auth
+ 
+ import android.content.Context
+ import android.content.ContextWrapper
+@@ -43,7 +43,7 @@
+ import androidx.core.content.ContextCompat
+ import androidx.fragment.app.FragmentActivity
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
++import app.project.nugaskuy.data.local.entity.UserEntity
+ 
+ private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+     is FragmentActivity -> this
+@@ -198,7 +198,7 @@
+                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                     modifier = Modifier.fillMaxWidth()
+                 ) {
+-                    items(savedAccounts, key = { it.id }) { account ->
++                    items(items = savedAccounts, key = { it.id }) { account ->
+                         Surface(
+                             onClick = {
+                                 focusManager.clearFocus()
+Index: app/src/test/java/com/kel3/nugasyuk/ExampleUnitTest.kt
+===================================================================
+diff --git a/app/src/test/java/com/kel3/nugasyuk/ExampleUnitTest.kt b/app/src/test/java/app/project/nugaskuy/ExampleUnitTest.kt
+rename from app/src/test/java/com/kel3/nugasyuk/ExampleUnitTest.kt
+rename to app/src/test/java/app/project/nugaskuy/ExampleUnitTest.kt
+--- a/app/src/test/java/com/kel3/nugasyuk/ExampleUnitTest.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/test/java/app/project/nugaskuy/ExampleUnitTest.kt	(date 1796971496251)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk
++package app.project.nugaskuy
+ 
+ import org.junit.Test
+ 
+Index: app/src/main/AndroidManifest.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+><?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\r\n    xmlns:tools=\"http://schemas.android.com/tools\">\r\n\r\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\r\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\r\n    <uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\" />\r\n\r\n    <application\r\n        android:name=\".NugasYukApp\"\r\n        android:allowBackup=\"true\"\r\n        android:dataExtractionRules=\"@xml/data_extraction_rules\"\r\n        android:fullBackupContent=\"@xml/backup_rules\"\r\n        android:icon=\"@mipmap/ic_launcher\"\r\n        android:label=\"@string/app_name\"\r\n        android:roundIcon=\"@mipmap/ic_launcher_round\"\r\n        android:supportsRtl=\"true\"\r\n        android:theme=\"@style/Theme.NugasYuk\">\r\n        <activity\r\n            android:name=\".MainActivity\"\r\n            android:exported=\"true\"\r\n            android:label=\"@string/app_name\"\r\n            android:theme=\"@style/Theme.NugasYuk\"\r\n            android:windowSoftInputMode=\"adjustResize\">\r\n            <intent-filter>\r\n                <action android:name=\"android.intent.action.MAIN\" />\r\n\r\n                <category android:name=\"android.intent.category.LAUNCHER\" />\r\n            </intent-filter>\r\n        </activity>\r\n\r\n        <receiver\r\n            android:name=\".notification.TaskReminderReceiver\"\r\n            android:enabled=\"true\"\r\n            android:exported=\"false\" />\r\n\r\n        <provider\r\n            android:name=\"androidx.core.content.FileProvider\"\r\n            android:authorities=\"${applicationId}.fileprovider\"\r\n            android:exported=\"false\"\r\n            android:grantUriPermissions=\"true\">\r\n            <meta-data\r\n                android:name=\"android.support.FILE_PROVIDER_PATHS\"\r\n                android:resource=\"@xml/file_paths\" />\r\n        </provider>\r\n    </application>\r\n\r\n</manifest>
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/AndroidManifest.xml	(date 1796971496540)
+@@ -7,7 +7,7 @@
+     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+ 
+     <application
+-        android:name=".NugasYukApp"
++        android:name="app.project.nugaskuy.NugasYukApp"
+         android:allowBackup="true"
+         android:dataExtractionRules="@xml/data_extraction_rules"
+         android:fullBackupContent="@xml/backup_rules"
+@@ -17,7 +17,7 @@
+         android:supportsRtl="true"
+         android:theme="@style/Theme.NugasYuk">
+         <activity
+-            android:name=".MainActivity"
++            android:name="app.project.nugaskuy.MainActivity"
+             android:exported="true"
+             android:label="@string/app_name"
+             android:theme="@style/Theme.NugasYuk"
+@@ -30,7 +30,7 @@
+         </activity>
+ 
+         <receiver
+-            android:name=".notification.TaskReminderReceiver"
++            android:name="app.project.nugaskuy.notification.TaskReminderReceiver"
+             android:enabled="true"
+             android:exported="false" />
+ 
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/fokus/FokusViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/fokus/FokusViewModel.kt	(date 1796972267989)
+@@ -1,12 +1,12 @@
+-package com.kel3.nugasyuk.ui.screens.fokus
++package app.project.nugaskuy.ui.screens.fokus
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.FocusSessionEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.Job
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/AuhViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/AuhViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/AuhViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/AuhViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/auth/AuhViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/AuhViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/AuhViewModel.kt	(date 1796972266159)
+@@ -1,10 +1,10 @@
+-package com.kel3.nugasyuk.ui.screens.auth
++package app.project.nugaskuy.ui.screens.auth
+ 
+ import android.util.Patterns
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
+-import com.kel3.nugasyuk.data.repository.AuthRepository
++import app.project.nugaskuy.data.local.entity.UserEntity
++import app.project.nugaskuy.data.repository.AuthRepository
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+Index: app/src/androidTest/java/com/kel3/nugasyuk/ExampleInstrumentedTest.kt
+===================================================================
+diff --git a/app/src/androidTest/java/com/kel3/nugasyuk/ExampleInstrumentedTest.kt b/app/src/androidTest/java/app/project/nugaskuy/ExampleInstrumentedTest.kt
+rename from app/src/androidTest/java/com/kel3/nugasyuk/ExampleInstrumentedTest.kt
+rename to app/src/androidTest/java/app/project/nugaskuy/ExampleInstrumentedTest.kt
+--- a/app/src/androidTest/java/com/kel3/nugasyuk/ExampleInstrumentedTest.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/androidTest/java/app/project/nugaskuy/ExampleInstrumentedTest.kt	(date 1796972516892)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk
++package app.project.nugaskuy
+ 
+ import androidx.test.platform.app.InstrumentationRegistry
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+@@ -19,6 +19,6 @@
+     fun useAppContext() {
+         // Context of the app under test.
+         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+-        assertEquals("com.kel3.nugasyuk", appContext.packageName)
++        assertEquals("app.project.nugaskuy", appContext.packageName)
+     }
+ }
+\ No newline at end of file
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/RegisterScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/RegisterScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/RegisterScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/RegisterScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/auth/RegisterScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/auth/RegisterScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/auth/RegisterScreen.kt	(date 1796971496780)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.auth
++package app.project.nugaskuy.ui.screens.auth
+ 
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.*
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiScreen.kt	(date 1796972578975)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.notifikasi
++package app.project.nugaskuy.ui.screens.notifikasi
+ 
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.ExperimentalFoundationApi
+@@ -23,9 +23,9 @@
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+-import com.kel3.nugasyuk.notification.TaskNotificationHelper
+-import com.kel3.nugasyuk.ui.theme.*
++import app.project.nugaskuy.data.local.entity.NotifikasiEntity
++import app.project.nugaskuy.notification.TaskNotificationHelper
++import app.project.nugaskuy.ui.theme.*
+ import kotlinx.coroutines.launch
+ import java.text.SimpleDateFormat
+ import java.util.Date
+@@ -344,7 +344,7 @@
+                     }
+                 }
+             } else {
+-                items(filteredList, key = { it.id }) { notif ->
++                items(items = filteredList, key = { it.id }) { notif ->
+                     val isSelected = state.selectedIds.contains(notif.id)
+                     NotifikasiItemCard(
+                         notif = notif,
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/notifikasi/NotifikasiViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/notifikasi/NotifikasiViewModel.kt	(date 1796972324317)
+@@ -1,10 +1,10 @@
+-package com.kel3.nugasyuk.ui.screens.notifikasi
++package app.project.nugaskuy.ui.screens.notifikasi
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.NotifikasiEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.*
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatScreen.kt	(date 1796972326422)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.riwayat
++package app.project.nugaskuy.ui.screens.riwayat
+ 
+ import androidx.compose.animation.core.animateFloatAsState
+ import androidx.compose.animation.core.tween
+@@ -26,11 +26,9 @@
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.ui.components.KelasColorOption
+-import com.kel3.nugasyuk.ui.theme.LabelGreen
+-import com.kel3.nugasyuk.ui.theme.LabelGreenBg
++import app.project.nugaskuy.ui.components.KelasColorOption
++import app.project.nugaskuy.ui.theme.LabelGreen
++import app.project.nugaskuy.ui.theme.LabelGreenBg
+ import kotlinx.coroutines.launch
+ import java.text.SimpleDateFormat
+ import java.util.Date
+Index: app/src/main/java/com/kel3/nugasyuk/ui/navigation/AppNavigation.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/navigation/AppNavigation.kt b/app/src/main/java/app/project/nugaskuy/ui/navigation/AppNavigation.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/navigation/AppNavigation.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/navigation/AppNavigation.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/navigation/AppNavigation.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/navigation/AppNavigation.kt	(date 1796972221850)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.navigation
++package app.project.nugaskuy.ui.navigation
+ 
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -17,18 +17,18 @@
+ import androidx.navigation.NavType
+ import androidx.navigation.compose.*
+ import androidx.navigation.navArgument
+-import com.kel3.nugasyuk.ui.components.*
+-import com.kel3.nugasyuk.ui.screens.auth.LoginScreen
+-import com.kel3.nugasyuk.ui.screens.auth.RegisterScreen
+-import com.kel3.nugasyuk.ui.screens.beranda.BerandaScreen
+-import com.kel3.nugasyuk.ui.screens.fokus.FokusScreen
+-import com.kel3.nugasyuk.ui.screens.kelasku.CatatanDetailScreen
+-import com.kel3.nugasyuk.ui.screens.kelasku.CatatanEditorScreen
+-import com.kel3.nugasyuk.ui.screens.kelasku.DetailKelasScreen
+-import com.kel3.nugasyuk.ui.screens.kelasku.KelaskuScreen
+-import com.kel3.nugasyuk.ui.screens.notifikasi.NotifikasiScreen
+-import com.kel3.nugasyuk.ui.screens.profil.ProfilScreen
+-import com.kel3.nugasyuk.ui.screens.riwayat.RiwayatScreen
++import app.project.nugaskuy.ui.components.*
++import app.project.nugaskuy.ui.screens.auth.LoginScreen
++import app.project.nugaskuy.ui.screens.auth.RegisterScreen
++import app.project.nugaskuy.ui.screens.beranda.BerandaScreen
++import app.project.nugaskuy.ui.screens.fokus.FokusScreen
++import app.project.nugaskuy.ui.screens.kelasku.CatatanDetailScreen
++import app.project.nugaskuy.ui.screens.kelasku.CatatanEditorScreen
++import app.project.nugaskuy.ui.screens.kelasku.DetailKelasScreen
++import app.project.nugaskuy.ui.screens.kelasku.KelaskuScreen
++import app.project.nugaskuy.ui.screens.notifikasi.NotifikasiScreen
++import app.project.nugaskuy.ui.screens.profil.ProfilScreen
++import app.project.nugaskuy.ui.screens.riwayat.RiwayatScreen
+ 
+ sealed class Screen(val route: String) {
+     data object Login : Screen("login")
+Index: app/src/main/java/com/kel3/nugasyuk/ui/components/KelasVisualHelper.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/components/KelasVisualHelper.kt b/app/src/main/java/app/project/nugaskuy/ui/components/KelasVisualHelper.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/components/KelasVisualHelper.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/components/KelasVisualHelper.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/components/KelasVisualHelper.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/components/KelasVisualHelper.kt	(date 1796972221654)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.components
++package app.project.nugaskuy.ui.components
+ 
+ import android.graphics.BitmapFactory
+ import androidx.compose.foundation.BorderStroke
+@@ -25,7 +25,7 @@
+ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+-import com.kel3.nugasyuk.ui.theme.*
++import app.project.nugaskuy.ui.theme.*
+ import java.io.File
+ 
+ val SEMESTER_OPTIONS = (1..8).map { "Semester $it" }
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorViewModel.kt	(date 1796972268517)
+@@ -1,12 +1,12 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import androidx.lifecycle.SavedStateHandle
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.flow.*
+ import kotlinx.coroutines.launch
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasViewModel.kt	(date 1796972322994)
+@@ -1,14 +1,14 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import androidx.lifecycle.SavedStateHandle
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
+-import com.kel3.nugasyuk.notification.TaskNotificationHelper
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
++import app.project.nugaskuy.notification.TaskNotificationHelper
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.flow.*
+ import kotlinx.coroutines.launch
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanEditorScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanEditorScreen.kt	(date 1796972275085)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import android.graphics.BitmapFactory
+ import android.graphics.Typeface
+@@ -62,7 +62,7 @@
+ import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.viewinterop.AndroidView
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.LocalMediaStorage
++import app.project.nugaskuy.data.local.LocalMediaStorage
+ import java.io.File
+ 
+ private enum class HeadingOption(val label: String, val scale: Float) {
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/DetailKelasScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/DetailKelasScreen.kt	(date 1796972542236)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.background
+@@ -25,11 +25,11 @@
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.ui.components.KelasColorOption
+-import com.kel3.nugasyuk.ui.components.KelasLogoBox
+-import com.kel3.nugasyuk.ui.theme.*
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.ui.components.KelasColorOption
++import app.project.nugaskuy.ui.components.KelasLogoBox
++import app.project.nugaskuy.ui.theme.*
+ import java.text.SimpleDateFormat
+ import java.util.*
+ 
+@@ -562,7 +562,7 @@
+                 )
+             }
+         } else {
+-            items(displayed, key = { it.id }) { tugas ->
++            items(items = displayed, key = { it.id }) { tugas ->
+                 TugasDetailCard(
+                     tugas = tugas,
+                     isDark = isDark,
+@@ -770,7 +770,7 @@
+                 )
+             }
+         } else {
+-            items(catatanList, key = { it.id }) { catatan ->
++            items(items = catatanList, key = { it.id }) { catatan ->
+                 val imgCount = catatan.imageUris.split("|").count { it.isNotBlank() }
+                 val fileCount = catatan.fileAttachments.split("|").count { it.isNotBlank() }
+ 
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/riwayat/RiwayatViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/riwayat/RiwayatViewModel.kt	(date 1796972329592)
+@@ -1,12 +1,12 @@
+-package com.kel3.nugasyuk.ui.screens.riwayat
++package app.project.nugaskuy.ui.screens.riwayat
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.FocusSessionEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.*
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanDetailScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanDetailScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanDetailScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanDetailScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanDetailScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/CatatanDetailScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/CatatanDetailScreen.kt	(date 1796971496468)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import android.content.Context
+ import android.content.Intent
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuScreen.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuScreen.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuScreen.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuScreen.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuScreen.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuScreen.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuScreen.kt	(date 1796972563676)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import android.graphics.BitmapFactory
+ import androidx.activity.compose.rememberLauncherForActivityResult
+@@ -36,14 +36,14 @@
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+-import com.kel3.nugasyuk.data.local.LocalMediaStorage
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.ui.components.CoachMarkTargetId
+-import com.kel3.nugasyuk.ui.components.KelasColorOption
+-import com.kel3.nugasyuk.ui.components.KelasIconOption
+-import com.kel3.nugasyuk.ui.components.KelasLogoBox
+-import com.kel3.nugasyuk.ui.components.SEMESTER_OPTIONS
+-import com.kel3.nugasyuk.ui.components.coachMarkTarget
++import app.project.nugaskuy.data.local.LocalMediaStorage
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.ui.components.CoachMarkTargetId
++import app.project.nugaskuy.ui.components.KelasColorOption
++import app.project.nugaskuy.ui.components.KelasIconOption
++import app.project.nugaskuy.ui.components.KelasLogoBox
++import app.project.nugaskuy.ui.components.SEMESTER_OPTIONS
++import app.project.nugaskuy.ui.components.coachMarkTarget
+ import java.io.File
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+@@ -204,7 +204,7 @@
+                     }
+                 }
+ 
+-                items(KelasColorOption.entries) { colorOpt ->
++                items(items = KelasColorOption.entries) { colorOpt ->
+                     val isSelected = state.selectedColorFilter == colorOpt.key
+                     val (_, bg) = KelasColorOption.getStyle(colorOpt.key, state.isDarkMode)
+                     Surface(
+@@ -751,7 +751,7 @@
+             Text("Warna Label", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+             Spacer(modifier = Modifier.height(10.dp))
+             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-                items(KelasColorOption.entries) { colorOpt ->
++                items(items = KelasColorOption.entries) { colorOpt ->
+                     val active = selectedColor == colorOpt.key
+                     Box(
+                         modifier = Modifier
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/kelasku/KelaskuViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/kelasku/KelaskuViewModel.kt	(date 1796972326903)
+@@ -1,12 +1,12 @@
+-package com.kel3.nugasyuk.ui.screens.kelasku
++package app.project.nugaskuy.ui.screens.kelasku
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
+-import com.kel3.nugasyuk.ui.components.SEMESTER_OPTIONS
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
++import app.project.nugaskuy.ui.components.SEMESTER_OPTIONS
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.*
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/KelasEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/KelasEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/KelasEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/KelasEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/KelasEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/KelasEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/KelasEntity.kt	(date 1796971496687)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.PrimaryKey
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/UserEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/UserEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/UserEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/UserEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/UserEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/UserEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/UserEntity.kt	(date 1796971496764)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.Index
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/dao/ProduktifDao.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/dao/ProduktifDao.kt b/app/src/main/java/app/project/nugaskuy/data/local/dao/ProduktifDao.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/dao/ProduktifDao.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/dao/ProduktifDao.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/dao/ProduktifDao.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/dao/ProduktifDao.kt	(date 1796972213580)
+@@ -1,11 +1,11 @@
+-package com.kel3.nugasyuk.data.local.dao
++package app.project.nugaskuy.data.local.dao
+ 
+ import androidx.room.*
+-import com.kel3.nugasyuk.data.local.entity.CatatanEntity
+-import com.kel3.nugasyuk.data.local.entity.FocusSessionEntity
+-import com.kel3.nugasyuk.data.local.entity.KelasEntity
+-import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.FocusSessionEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.NotifikasiEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
+ import kotlinx.coroutines.flow.Flow
+ 
+ @Dao
+Index: app/src/main/java/com/kel3/nugasyuk/NugasYuk.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/NugasYuk.kt b/app/src/main/java/app/project/nugaskuy/NugasYuk.kt
+rename from app/src/main/java/com/kel3/nugasyuk/NugasYuk.kt
+rename to app/src/main/java/app/project/nugaskuy/NugasYuk.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/NugasYuk.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/NugasYuk.kt	(date 1796971496198)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk
++package app.project.nugaskuy
+ 
+ import android.app.Application
+ import dagger.hilt.android.HiltAndroidApp
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/TugasEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/TugasEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/TugasEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/TugasEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/TugasEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/TugasEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/TugasEntity.kt	(date 1796971496259)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.PrimaryKey
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/FocusSessionEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/FocusSessionEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/FocusSessionEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/FocusSessionEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/FocusSessionEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/FocusSessionEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/FocusSessionEntity.kt	(date 1796971496547)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.PrimaryKey
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/CatatanEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/CatatanEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/CatatanEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/CatatanEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/CatatanEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/CatatanEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/CatatanEntity.kt	(date 1796971496165)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.PrimaryKey
+Index: app/src/main/java/com/kel3/nugasyuk/MainActivity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/MainActivity.kt b/app/src/main/java/app/project/nugaskuy/MainActivity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/MainActivity.kt
+rename to app/src/main/java/app/project/nugaskuy/MainActivity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/MainActivity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/MainActivity.kt	(date 1796971496384)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk
++package app.project.nugaskuy
+ 
+ import android.os.Bundle
+ import androidx.fragment.app.FragmentActivity
+@@ -7,9 +7,9 @@
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+-import com.kel3.nugasyuk.data.preferences.SessionManager
+-import com.kel3.nugasyuk.ui.navigation.AppNavigation
+-import com.kel3.nugasyuk.ui.theme.NugasYukTheme
++import app.project.nugaskuy.data.preferences.SessionManager
++import app.project.nugaskuy.ui.navigation.AppNavigation
++import app.project.nugaskuy.ui.theme.NugasYukTheme
+ import dagger.hilt.android.AndroidEntryPoint
+ import javax.inject.Inject
+ 
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/dao/UserDao.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/dao/UserDao.kt b/app/src/main/java/app/project/nugaskuy/data/local/dao/UserDao.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/dao/UserDao.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/dao/UserDao.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/dao/UserDao.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/dao/UserDao.kt	(date 1796972206224)
+@@ -1,10 +1,10 @@
+-package com.kel3.nugasyuk.data.local.dao
++package app.project.nugaskuy.data.local.dao
+ 
+ import androidx.room.Dao
+ import androidx.room.Insert
+ import androidx.room.OnConflictStrategy
+ import androidx.room.Query
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
++import app.project.nugaskuy.data.local.entity.UserEntity
+ import kotlinx.coroutines.flow.Flow
+ 
+ @Dao
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/LocalMediaStorage.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/LocalMediaStorage.kt b/app/src/main/java/app/project/nugaskuy/data/local/LocalMediaStorage.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/LocalMediaStorage.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/LocalMediaStorage.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/LocalMediaStorage.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/LocalMediaStorage.kt	(date 1796971496420)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local
++package app.project.nugaskuy.data.local
+ 
+ import android.content.Context
+ import android.graphics.Bitmap
+Index: app/src/main/java/app/project/nugaskuy/data/local/AppDatabase.kt
+===================================================================
+diff --git a/app/src/main/java/app/project/nugaskuy/data/local/AppDatabase.kt b/app/src/main/java/app/project/nugaskuy/data/local/AppDatabase.kt
+new file mode 100644
+--- /dev/null	(date 1796972205674)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/AppDatabase.kt	(date 1796972205674)
+@@ -0,0 +1,29 @@
++package app.project.nugaskuy.data.local
++
++import androidx.room.Database
++import androidx.room.RoomDatabase
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.dao.UserDao
++import app.project.nugaskuy.data.local.entity.CatatanEntity
++import app.project.nugaskuy.data.local.entity.FocusSessionEntity
++import app.project.nugaskuy.data.local.entity.KelasEntity
++import app.project.nugaskuy.data.local.entity.NotifikasiEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.local.entity.UserEntity
++
++@Database(
++    entities = [
++        UserEntity::class,
++        KelasEntity::class,
++        TugasEntity::class,
++        CatatanEntity::class,
++        FocusSessionEntity::class,
++        NotifikasiEntity::class
++    ],
++    version = 6,
++    exportSchema = false
++)
++abstract class AppDatabase : RoomDatabase() {
++    abstract fun userDao(): UserDao
++    abstract fun produktifDao(): ProduktifDao
++}
+\ No newline at end of file
+Index: app/build.gradle.kts
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>plugins {\r\n    alias(libs.plugins.android.application)\r\n    alias(libs.plugins.kotlin.compose)\r\n    alias(libs.plugins.ksp)\r\n    alias(libs.plugins.hilt)\r\n}\r\n\r\nandroid {\r\n    namespace = \"com.kel3.nugasyuk\"\r\n    compileSdk {\r\n        version = release(37)\r\n    }\r\n\r\n    defaultConfig {\r\n        applicationId = \"com.kel3.nugasyuk\"\r\n        minSdk = 24\r\n        targetSdk = 37\r\n        versionCode = 1\r\n        versionName = \"1.0\"\r\n\r\n        testInstrumentationRunner = \"androidx.test.runner.AndroidJUnitRunner\"\r\n    }\r\n\r\n    buildTypes {\r\n        release {\r\n            optimization {\r\n                enable = false\r\n            }\r\n        }\r\n    }\r\n    compileOptions {\r\n        sourceCompatibility = JavaVersion.VERSION_11\r\n        targetCompatibility = JavaVersion.VERSION_11\r\n    }\r\n    buildFeatures {\r\n        compose = true\r\n    }\r\n}\r\n\r\ndependencies {\r\n    implementation(platform(libs.androidx.compose.bom))\r\n    implementation(libs.androidx.activity.compose)\r\n    implementation(libs.androidx.compose.material3)\r\n    implementation(libs.androidx.compose.ui)\r\n    implementation(libs.androidx.compose.ui.graphics)\r\n    implementation(libs.androidx.compose.ui.tooling.preview)\r\n    implementation(libs.androidx.core.ktx)\r\n    implementation(libs.androidx.lifecycle.runtime.ktx)\r\n    implementation(\"androidx.biometric:biometric:1.1.0\")\r\n\r\n    // Room Database\r\n    implementation(libs.androidx.room.runtime)\r\n    implementation(libs.androidx.room.ktx)\r\n    ksp(libs.androidx.room.compiler)\r\n\r\n    // Dagger Hilt\r\n    implementation(libs.hilt.android)\r\n    ksp(libs.hilt.compiler)\r\n    implementation(libs.androidx.hilt.navigation.compose)\r\n\r\n    // Navigation & DataStore\r\n    implementation(libs.androidx.navigation.compose)\r\n    implementation(libs.androidx.datastore.preferences)\r\n\r\n    // Splash Screen & Extended Material Icons\r\n    implementation(libs.androidx.core.splashscreen)\r\n    implementation(libs.androidx.compose.material.icons.extended)\r\n\r\n    testImplementation(libs.junit)\r\n    androidTestImplementation(platform(libs.androidx.compose.bom))\r\n    androidTestImplementation(libs.androidx.compose.ui.test.junit4)\r\n    androidTestImplementation(libs.androidx.espresso.core)\r\n    androidTestImplementation(libs.androidx.junit)\r\n    debugImplementation(libs.androidx.compose.ui.test.manifest)\r\n    debugImplementation(libs.androidx.compose.ui.tooling)\r\n}
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/build.gradle.kts	(date 1796971737907)
+@@ -6,13 +6,13 @@
+ }
+ 
+ android {
+-    namespace = "com.kel3.nugasyuk"
++    namespace = "app.project.nugaskuy"
+     compileSdk {
+         version = release(37)
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.kel3.nugasyuk"
++        applicationId = "app.project.nugaskuy"
+         minSdk = 24
+         targetSdk = 37
+         versionCode = 1
+Index: app/src/main/java/com/kel3/nugasyuk/ui/theme/Theme.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Theme.kt b/app/src/main/java/app/project/nugaskuy/ui/theme/Theme.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/theme/Theme.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/theme/Theme.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Theme.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/theme/Theme.kt	(date 1796971496860)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.theme
++package app.project.nugaskuy.ui.theme
+ 
+ import androidx.compose.foundation.isSystemInDarkTheme
+ import androidx.compose.material3.MaterialTheme
+Index: app/src/main/java/com/kel3/nugasyuk/notification/TaskNotificationHelper.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/notification/TaskNotificationHelper.kt b/app/src/main/java/app/project/nugaskuy/notification/TaskNotificationHelper.kt
+rename from app/src/main/java/com/kel3/nugasyuk/notification/TaskNotificationHelper.kt
+rename to app/src/main/java/app/project/nugaskuy/notification/TaskNotificationHelper.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/notification/TaskNotificationHelper.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/notification/TaskNotificationHelper.kt	(date 1796972217235)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.notification
++package app.project.nugaskuy.notification
+ 
+ import android.Manifest
+ import android.app.AlarmManager
+@@ -12,12 +12,12 @@
+ import androidx.core.app.NotificationCompat
+ import androidx.core.app.NotificationManagerCompat
+ import androidx.core.content.ContextCompat
+-import com.kel3.nugasyuk.MainActivity
+-import com.kel3.nugasyuk.R
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.NotifikasiEntity
+-import com.kel3.nugasyuk.data.local.entity.TugasEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.MainActivity
++import app.project.nugaskuy.R
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.NotifikasiEntity
++import app.project.nugaskuy.data.local.entity.TugasEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.qualifiers.ApplicationContext
+ import kotlinx.coroutines.flow.first
+ import java.text.SimpleDateFormat
+Index: app/src/main/java/com/kel3/nugasyuk/notification/TaskReminderReceiver.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/notification/TaskReminderReceiver.kt b/app/src/main/java/app/project/nugaskuy/notification/TaskReminderReceiver.kt
+rename from app/src/main/java/com/kel3/nugasyuk/notification/TaskReminderReceiver.kt
+rename to app/src/main/java/app/project/nugaskuy/notification/TaskReminderReceiver.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/notification/TaskReminderReceiver.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/notification/TaskReminderReceiver.kt	(date 1796972232870)
+@@ -1,9 +1,9 @@
+-package com.kel3.nugasyuk.notification
++package app.project.nugaskuy.notification
+ 
+ import android.content.BroadcastReceiver
+ import android.content.Context
+ import android.content.Intent
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.dao.ProduktifDao
+ import dagger.hilt.EntryPoint
+ import dagger.hilt.InstallIn
+ import dagger.hilt.android.EntryPointAccessors
+Index: app/src/main/java/com/kel3/nugasyuk/ui/theme/Color.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Color.kt b/app/src/main/java/app/project/nugaskuy/ui/theme/Color.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/theme/Color.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/theme/Color.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Color.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/theme/Color.kt	(date 1796971496391)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.theme
++package app.project.nugaskuy.ui.theme
+ 
+ import androidx.compose.ui.graphics.Color
+ 
+Index: app/src/main/java/com/kel3/nugasyuk/ui/theme/Type.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Type.kt b/app/src/main/java/app/project/nugaskuy/ui/theme/Type.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/theme/Type.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/theme/Type.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/theme/Type.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/theme/Type.kt	(date 1796971496212)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.theme
++package app.project.nugaskuy.ui.theme
+ 
+ import androidx.compose.material3.Typography
+ import androidx.compose.ui.text.TextStyle
+Index: app/src/main/java/com/kel3/nugasyuk/data/preferences/SessionManager.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/preferences/SessionManager.kt b/app/src/main/java/app/project/nugaskuy/data/preferences/SessionManager.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/preferences/SessionManager.kt
+rename to app/src/main/java/app/project/nugaskuy/data/preferences/SessionManager.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/preferences/SessionManager.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/preferences/SessionManager.kt	(date 1796971496814)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.preferences
++package app.project.nugaskuy.data.preferences
+ 
+ import android.content.Context
+ import androidx.datastore.preferences.core.booleanPreferencesKey
+Index: app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilViewModel.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilViewModel.kt b/app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilViewModel.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilViewModel.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilViewModel.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/screens/profil/ProfilViewModel.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/screens/profil/ProfilViewModel.kt	(date 1796972326254)
+@@ -1,15 +1,15 @@
+-package com.kel3.nugasyuk.ui.screens.profil
++package app.project.nugaskuy.ui.screens.profil
+ 
+ import android.content.Context
+ import android.net.Uri
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.local.LocalMediaStorage
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
+-import com.kel3.nugasyuk.data.repository.AuthRepository
+-import com.kel3.nugasyuk.ui.screens.auth.AuthViewModel
++import app.project.nugaskuy.data.local.LocalMediaStorage
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.entity.UserEntity
++import app.project.nugaskuy.data.preferences.SessionManager
++import app.project.nugaskuy.data.repository.AuthRepository
++import app.project.nugaskuy.ui.screens.auth.AuthViewModel
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+Index: app/src/main/java/com/kel3/nugasyuk/di/DatabaseModul.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/di/DatabaseModul.kt b/app/src/main/java/app/project/nugaskuy/di/DatabaseModul.kt
+rename from app/src/main/java/com/kel3/nugasyuk/di/DatabaseModul.kt
+rename to app/src/main/java/app/project/nugaskuy/di/DatabaseModul.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/di/DatabaseModul.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/di/DatabaseModul.kt	(date 1796972178516)
+@@ -1,10 +1,10 @@
+-package com.kel3.nugasyuk.di
++package app.project.nugaskuy.di
+ 
+ import android.content.Context
+ import androidx.room.Room
+-import com.kel3.nugasyuk.data.local.AppDatabase
+-import com.kel3.nugasyuk.data.local.dao.ProduktifDao
+-import com.kel3.nugasyuk.data.local.dao.UserDao
++import app.project.nugaskuy.data.local.AppDatabase
++import app.project.nugaskuy.data.local.dao.ProduktifDao
++import app.project.nugaskuy.data.local.dao.UserDao
+ import dagger.Module
+ import dagger.Provides
+ import dagger.hilt.InstallIn
+Index: app/src/main/java/com/kel3/nugasyuk/data/repository/AuthRepository.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/repository/AuthRepository.kt b/app/src/main/java/app/project/nugaskuy/data/repository/AuthRepository.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/repository/AuthRepository.kt
+rename to app/src/main/java/app/project/nugaskuy/data/repository/AuthRepository.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/repository/AuthRepository.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/repository/AuthRepository.kt	(date 1796972213677)
+@@ -1,8 +1,8 @@
+-package com.kel3.nugasyuk.data.repository
++package app.project.nugaskuy.data.repository
+ 
+-import com.kel3.nugasyuk.data.local.dao.UserDao
+-import com.kel3.nugasyuk.data.local.entity.UserEntity
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.local.dao.UserDao
++import app.project.nugaskuy.data.local.entity.UserEntity
++import app.project.nugaskuy.data.preferences.SessionManager
+ import kotlinx.coroutines.flow.Flow
+ import java.security.MessageDigest
+ import javax.inject.Inject
+Index: app/src/main/java/com/kel3/nugasyuk/data/local/entity/NotifikasiEntity.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/NotifikasiEntity.kt b/app/src/main/java/app/project/nugaskuy/data/local/entity/NotifikasiEntity.kt
+rename from app/src/main/java/com/kel3/nugasyuk/data/local/entity/NotifikasiEntity.kt
+rename to app/src/main/java/app/project/nugaskuy/data/local/entity/NotifikasiEntity.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/data/local/entity/NotifikasiEntity.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/data/local/entity/NotifikasiEntity.kt	(date 1796971496274)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.data.local.entity
++package app.project.nugaskuy.data.local.entity
+ 
+ import androidx.room.Entity
+ import androidx.room.Index
+Index: app/src/main/java/com/kel3/nugasyuk/ui/components/CoachMarkController.kt
+===================================================================
+diff --git a/app/src/main/java/com/kel3/nugasyuk/ui/components/CoachMarkController.kt b/app/src/main/java/app/project/nugaskuy/ui/components/CoachMarkController.kt
+rename from app/src/main/java/com/kel3/nugasyuk/ui/components/CoachMarkController.kt
+rename to app/src/main/java/app/project/nugaskuy/ui/components/CoachMarkController.kt
+--- a/app/src/main/java/com/kel3/nugasyuk/ui/components/CoachMarkController.kt	(revision 0dc22e3a7ce8cb2a5db5ddf957db94e9d23c3976)
++++ b/app/src/main/java/app/project/nugaskuy/ui/components/CoachMarkController.kt	(date 1796972221354)
+@@ -1,4 +1,4 @@
+-package com.kel3.nugasyuk.ui.components
++package app.project.nugaskuy.ui.components
+ 
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.fadeIn
+@@ -40,7 +40,7 @@
+ import androidx.compose.ui.unit.sp
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+-import com.kel3.nugasyuk.data.preferences.SessionManager
++import app.project.nugaskuy.data.preferences.SessionManager
+ import dagger.hilt.android.lifecycle.HiltViewModel
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.*

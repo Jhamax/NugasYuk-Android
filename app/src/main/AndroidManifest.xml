@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
-        android:name=".NugasYukApp"
+        android:name="app.project.nugaskuy.NugasYukApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -17,7 +17,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NugasYuk">
         <activity
-            android:name=".MainActivity"
+            android:name="app.project.nugaskuy.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.NugasYuk"
@@ -30,7 +30,7 @@
         </activity>
 
         <receiver
-            android:name=".notification.TaskReminderReceiver"
+            android:name="app.project.nugaskuy.notification.TaskReminderReceiver"
             android:enabled="true"
             android:exported="false" />
 
