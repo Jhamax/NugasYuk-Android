@@ -1,7 +1,7 @@
 # 📱 NugasYuk! — Aplikasi Produktivitas Mahasiswa
 
 **NugasYuk!** adalah aplikasi mobile berbasis Android (*offline-first*) yang dirancang untuk membantu mahasiswa mengelola jadwal kuliah, tugas, catatan materi, serta sesi belajar fokus (Pomodoro) secara terintegrasi dalam satu platform modern.
-s
+
 ---
 
 ## 📥 Download Aplikasi (Android)
