@@ -27,9 +27,9 @@ Unduh file instalasi resmi (**v1.0.0**) langsung melalui halaman GitHub Releases
 
 ## 📸 Tampilan Aplikasi
 
-| Beranda (Dashboard) | Kelasku | Fokus (Pomodoro) | Riwayat & Statistik |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/beranda.png" width="200"/> | <img src="screenshots/kelasku.png" width="200"/> | <img src="screenshots/fokus.png" width="200"/> | <img src="screenshots/riwayat.png" width="200"/> |
+| Beranda (Dashboard) | Kelasku | Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="screenshots/beranda.png" width="160"/> | <img src="screenshots/kelasku.png" width="160"/> | <img src="screenshots/fokus.png" width="160"/> | <img src="screenshots/riwayat.png" width="160"/> | <img src="screenshots/profil.png" width="160"/> |
 
 ---
 
