@@ -29,7 +29,7 @@ Unduh file instalasi resmi (**v1.0.0**) langsung melalui halaman GitHub Releases
 
 | Beranda (Dashboard) | Kelasku | Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="screenshots/beranda.jpeg" width="160"/> | <img src="screenshots/kelasku.jpeg" width="160"/> | <img src="screenshots/fokus.jpeg" width="160"/> | <img src="screenshots/riwayat.jpeg" width="160"/> | <img src="screenshots/profil.jpeg" width="160"/> |
+| <img src="screenshots/beranda.jpeg" width="160"/> | <img src="screenshots/kelasku.jpeg" width="160"/> | <img src="screenshots/fokus.jpeg" width="160"/> | <img src="screenshots/riwayat.jpeg" width="160"/> | <img src="screenshots/profile.jpeg" width="160"/> |
 
 ---
 
