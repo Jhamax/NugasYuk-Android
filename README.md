@@ -4,14 +4,24 @@
 
 ---
 
+## 📥 Download Aplikasi (Android)
+
+Unduh file instalasi resmi (**v1.0.0**) langsung melalui halaman GitHub Releases untuk dipasang di perangkat Android (minimal Android 7.0 / API 24):
+
+[![Download APK](https://img.shields.io/badge/Download-NugasYuk%20v1.0.0%20(.apk)-2ea44f?style=for-the-badge&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.0.0/NugasYuk.apk)
+
+> **Catatan Instalasi:** Jika muncul peringatan dari Google Play Protect saat memasang file `.apk` di luar Play Store, pilih **Tetap install** (*Install anyway*).
+
+---
+
 ## ✨ Fitur Utama
 
-* **Autentikasi Lokal (Offline-First):** Registrasi dan Login menggunakan Email atau NIM yang tersimpan aman di perangkat.
-* **Beranda (Dashboard):** Aksi cepat (*Quick Action*), *Mini Calendar* mingguan, pelacak *streak* belajar harian, progres kelas, dan pengingat *deadline* mendesak.
-* **Kelasku (Manajemen Mata Kuliah):** Pencarian dan filter kelas berdasarkan semester maupun label warna, manajemen daftar tugas dengan tingkat prioritas (*High/Medium/Low*), serta catatan materi per mata kuliah.
-* **Fokus (Pomodoro Timer):** Pengatur waktu konsentrasi (25 menit fokus & 5 menit istirahat) dilengkapi fitur **Catatan Cepat** untuk mencatat ide di tengah sesi belajar.
-* **Riwayat & Statistik:** Rekap riwayat penyelesaian tugas beserta grafik performa produktivitas.
-* **Profil & Pengaturan:** Kustomisasi profil, dukungan *Mode Gelap/Terang*, serta pengaturan notifikasi pengingat tugas dan jadwal kelas.
+- **Autentikasi Lokal (Offline-First):** Registrasi dan Login menggunakan Email atau NIM yang tersimpan aman di perangkat.
+- **Beranda (Dashboard):** Aksi cepat (*Quick Action*), *Mini Calendar* mingguan, pelacak *streak* belajar harian, progres kelas, dan pengingat *deadline* mendesak.
+- **Kelasku (Manajemen Mata Kuliah):** Pencarian dan filter kelas berdasarkan semester maupun label warna, manajemen daftar tugas dengan tingkat prioritas (*High/Medium/Low*), serta catatan materi per mata kuliah.
+- **Fokus (Pomodoro Timer):** Pengatur waktu konsentrasi (25 menit fokus & 5 menit istirahat) dilengkapi fitur **Catatan Cepat** untuk mencatat ide di tengah sesi belajar.
+- **Riwayat & Statistik:** Rekap riwayat penyelesaian tugas beserta grafik performa produktivitas.
+- **Profil & Pengaturan:** Kustomisasi profil & foto beranda, dukungan *Mode Gelap/Terang*, serta pengaturan notifikasi pengingat tugas dan jadwal kelas.
 
 ---
 
@@ -19,24 +29,24 @@
 
 Aplikasi ini dibangun menggunakan standar *Modern Android Development*:
 
-* **Bahasa:** Kotlin
-* **Build System:** Gradle (Kotlin DSL `.kts`)
-* **UI Toolkit:** Jetpack Compose (Material 3)
-* **Arsitektur:** MVVM + Clean Architecture
-* **Database Lokal:** Room Database
-* **Penyimpanan Sesi & Preferensi:** Jetpack DataStore
-* **Dependency Injection:** Dagger Hilt
-* **Asynchronous:** Kotlin Coroutines & Flow
-* **Navigasi:** Jetpack Navigation Compose
-* **Background Task & Notifikasi:** WorkManager & AlarmManager
-* **Visualisasi Grafik:** Vico Chart
+- **Bahasa:** Kotlin
+- **Build System:** Gradle (Kotlin DSL `.kts`)
+- **UI Toolkit:** Jetpack Compose (Material 3)
+- **Arsitektur:** MVVM + Clean Architecture
+- **Database Lokal:** Room Database
+- **Penyimpanan Sesi & Preferensi:** Jetpack DataStore
+- **Dependency Injection:** Dagger Hilt
+- **Asynchronous:** Kotlin Coroutines & Flow
+- **Navigasi:** Jetpack Navigation Compose
+- **Background Task & Notifikasi:** WorkManager & AlarmManager
+- **Visualisasi Grafik:** Vico Chart
 
 ---
 
 ## 📂 Struktur Proyek
 
 ```text
-com.tim3.nugasyuk/
+app.project.nugaskuy/
 ├── data/
 │   ├── local/
 │   │   ├── dao/          # Query database (UserDao, KelasDao, TugasDao, CatatanDao)
