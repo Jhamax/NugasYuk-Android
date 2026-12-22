@@ -45,6 +45,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
+import app.project.nugaskuy.ui.components.exportCatatanToPdfAndShare
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +120,28 @@ fun CatatanDetailScreen(
                 },
                 actions = {
                     if (catatan != null) {
+                        val labelKategori = if (catatan.kelasId == 0) {
+                            "Catatan Umum"
+                        } else {
+                            state.availableKelas.find { it.id == catatan.kelasId }?.namaKelas ?: "Mata Kuliah"
+                        }
+
+                        IconButton(
+                            onClick = {
+                                exportCatatanToPdfAndShare(
+                                    context = context,
+                                    catatan = catatan,
+                                    kategoriLabel = labelKategori
+                                )
+                            }
+                        ) {
+                            Icon(
+                                Icons.Rounded.PictureAsPdf,
+                                contentDescription = "Ekspor ke PDF",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
                         IconButton(onClick = { showConfirmDelete = true }) {
                             Icon(
                                 Icons.Outlined.DeleteOutline,

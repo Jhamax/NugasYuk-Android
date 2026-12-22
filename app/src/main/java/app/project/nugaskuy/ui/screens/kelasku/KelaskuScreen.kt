@@ -45,6 +45,19 @@ import app.project.nugaskuy.ui.components.KelasLogoBox
 import app.project.nugaskuy.ui.components.SEMESTER_OPTIONS
 import app.project.nugaskuy.ui.components.coachMarkTarget
 import java.io.File
+import java.util.Locale
+
+private val HARI_OPTIONS = listOf(
+    1 to "Senin",
+    2 to "Selasa",
+    3 to "Rabu",
+    4 to "Kamis",
+    5 to "Jumat",
+    6 to "Sabtu",
+    7 to "Minggu"
+)
+
+fun getNamaHari(hari: Int?): String? = HARI_OPTIONS.firstOrNull { it.first == hari }?.second
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +82,20 @@ fun KelaskuScreen(
             existingKelas = null,
             isDark = state.isDarkMode,
             onDismiss = { showAddSheet = false },
-            onSave = { sem, nama, dosen, icon, logoUri, warna ->
-                viewModel.tambahKelas(sem, nama, dosen, icon, logoUri, warna)
+            onSave = { sem, nama, dosen, icon, logoUri, warna, hari, jamMulai, jamSelesai, ruangan, reminderAktif ->
+                viewModel.tambahKelas(
+                    semester = sem,
+                    namaKelas = nama,
+                    namaDosen = dosen,
+                    iconName = icon,
+                    logoUri = logoUri,
+                    warnaLabel = warna,
+                    jadwalHari = hari,
+                    jadwalJamMulai = jamMulai,
+                    jadwalJamSelesai = jamSelesai,
+                    ruangan = ruangan,
+                    reminderKelasAktif = reminderAktif
+                )
                 showAddSheet = false
             }
         )
@@ -345,6 +370,9 @@ private fun KelaskuCardItem(
     onClick: () -> Unit
 ) {
     val (accent, _) = KelasColorOption.getStyle(item.kelas.warnaLabel, isDark)
+    val namaHari = getNamaHari(item.kelas.jadwalHari)
+    val jamMulai = item.kelas.jadwalJamMulai
+    val jamSelesai = item.kelas.jadwalJamSelesai
 
     Surface(
         onClick = onClick,
@@ -404,6 +432,50 @@ private fun KelaskuCardItem(
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Info Jadwal Kelas jika diisi
+            if (namaHari != null || !jamMulai.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    val jadwalText = buildString {
+                        if (namaHari != null) append(namaHari)
+                        if (!jamMulai.isNullOrBlank()) {
+                            if (isNotEmpty()) append(" • ")
+                            append(jamMulai)
+                            if (!jamSelesai.isNullOrBlank()) append(" - $jamSelesai")
+                        }
+                        if (!item.kelas.ruangan.isNullOrBlank()) {
+                            append(" (${item.kelas.ruangan})")
+                        }
+                    }
+                    Text(
+                        text = jadwalText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (item.kelas.reminderKelasAktif) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = "Pengingat aktif",
+                            tint = accent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -507,7 +579,19 @@ fun KelasFormBottomSheet(
     existingKelas: KelasEntity?,
     isDark: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String?, String) -> Unit
+    onSave: (
+        semester: String,
+        namaKelas: String,
+        namaDosen: String,
+        iconName: String,
+        logoUri: String?,
+        warnaLabel: String,
+        jadwalHari: Int?,
+        jadwalJamMulai: String?,
+        jadwalJamSelesai: String?,
+        ruangan: String?,
+        reminderKelasAktif: Boolean
+    ) -> Unit
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -530,6 +614,17 @@ fun KelasFormBottomSheet(
     var uploadedLogoPath by remember { mutableStateOf(existingKelas?.logoUri) }
     var selectedColor by remember { mutableStateOf(existingKelas?.warnaLabel ?: "BLUE") }
 
+    // State Jadwal & Reminder
+    var jadwalHari by remember { mutableStateOf(existingKelas?.jadwalHari) }
+    var hariExpanded by remember { mutableStateOf(false) }
+    var jadwalJamMulai by remember { mutableStateOf(existingKelas?.jadwalJamMulai ?: "") }
+    var jadwalJamSelesai by remember { mutableStateOf(existingKelas?.jadwalJamSelesai ?: "") }
+    var ruangan by remember { mutableStateOf(existingKelas?.ruangan ?: "") }
+    var reminderAktif by remember { mutableStateOf(existingKelas?.reminderKelasAktif ?: false) }
+
+    var showStartTimePicker by remember { mutableStateOf(false) }
+    var showEndTimePicker by remember { mutableStateOf(false) }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -539,6 +634,52 @@ fun KelasFormBottomSheet(
                 uploadedLogoPath = savedPath
             }
         }
+    }
+
+    if (showStartTimePicker) {
+        val parts = jadwalJamMulai.split(":")
+        val timePickerState = rememberTimePickerState(
+            initialHour = parts.getOrNull(0)?.toIntOrNull() ?: 8,
+            initialMinute = parts.getOrNull(1)?.toIntOrNull() ?: 0,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showStartTimePicker = false },
+            title = { Text("Pilih Jam Mulai", fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    jadwalJamMulai = String.format(Locale.US, "%02d:%02d", timePickerState.hour, timePickerState.minute)
+                    showStartTimePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartTimePicker = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showEndTimePicker) {
+        val parts = jadwalJamSelesai.split(":")
+        val timePickerState = rememberTimePickerState(
+            initialHour = parts.getOrNull(0)?.toIntOrNull() ?: 9,
+            initialMinute = parts.getOrNull(1)?.toIntOrNull() ?: 40,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showEndTimePicker = false },
+            title = { Text("Pilih Jam Selesai", fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    jadwalJamSelesai = String.format(Locale.US, "%02d:%02d", timePickerState.hour, timePickerState.minute)
+                    showEndTimePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndTimePicker = false }) { Text("Batal") }
+            }
+        )
     }
 
     ModalBottomSheet(
@@ -634,6 +775,122 @@ fun KelasFormBottomSheet(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // JADWAL KELAS & REMINDER (OPSIONAL)
+            Text("Jadwal Kelas (Opsional)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box {
+                OutlinedTextField(
+                    value = getNamaHari(jadwalHari) ?: "Pilih Hari Kuliah",
+                    onValueChange = {},
+                    readOnly = true,
+                    leadingIcon = { Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, null) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { hariExpanded = true }
+                )
+                DropdownMenu(
+                    expanded = hariExpanded,
+                    onDismissRequest = { hariExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Kosongkan Hari") },
+                        onClick = {
+                            jadwalHari = null
+                            reminderAktif = false
+                            hariExpanded = false
+                        }
+                    )
+                    HorizontalDivider()
+                    HARI_OPTIONS.forEach { (hariInt, namaHari) ->
+                        DropdownMenuItem(
+                            text = { Text(namaHari) },
+                            onClick = {
+                                jadwalHari = hariInt
+                                hariExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { showStartTimePicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (jadwalJamMulai.isBlank()) "Jam Mulai" else jadwalJamMulai,
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showEndTimePicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (jadwalJamSelesai.isBlank()) "Jam Selesai" else jadwalJamSelesai,
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = ruangan,
+                onValueChange = { ruangan = it },
+                placeholder = { Text("Ruangan (Contoh: Lab 3 / Gedung B)") },
+                leadingIcon = { Icon(Icons.Outlined.Room, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val canEnableReminder = jadwalHari != null && jadwalJamMulai.isNotBlank()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Pengingat 15 Menit Sebelum Kelas", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    Text(
+                        text = if (canEnableReminder) "Notifikasi otomatis berulang setiap minggu."
+                        else "Pilih hari & jam mulai untuk mengaktifkan.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = reminderAktif && canEnableReminder,
+                    onCheckedChange = { reminderAktif = it },
+                    enabled = canEnableReminder
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -788,7 +1045,12 @@ fun KelasFormBottomSheet(
                         dosenPengampu,
                         selectedIcon,
                         uploadedLogoPath,
-                        selectedColor
+                        selectedColor,
+                        jadwalHari,
+                        jadwalJamMulai.takeIf { it.isNotBlank() },
+                        jadwalJamSelesai.takeIf { it.isNotBlank() },
+                        ruangan.trim().takeIf { it.isNotBlank() },
+                        reminderAktif && canEnableReminder
                     )
                 },
                 enabled = namaMatkul.isNotBlank() && dosenPengampu.isNotBlank(),

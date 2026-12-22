@@ -1,5 +1,12 @@
 package app.project.nugaskuy.ui.screens.kelasku
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,18 +25,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.project.nugaskuy.data.local.entity.CatatanEntity
 import app.project.nugaskuy.data.local.entity.TugasEntity
 import app.project.nugaskuy.ui.components.KelasColorOption
 import app.project.nugaskuy.ui.components.KelasLogoBox
+import app.project.nugaskuy.ui.components.exportCatatanToPdfAndShare
 import app.project.nugaskuy.ui.theme.*
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -39,7 +51,12 @@ private data class PendingEditKelasData(
     val namaDosen: String,
     val iconName: String,
     val logoUri: String?,
-    val warnaLabel: String
+    val warnaLabel: String,
+    val jadwalHari: Int?,
+    val jadwalJamMulai: String?,
+    val jadwalJamSelesai: String?,
+    val ruangan: String?,
+    val reminderKelasAktif: Boolean
 )
 
 private data class PendingEditTugasData(
@@ -47,7 +64,10 @@ private data class PendingEditTugasData(
     val judul: String,
     val deskripsi: String,
     val prioritas: String,
-    val deadline: Long
+    val deadline: Long,
+    val pdfUri: String?,
+    val pdfName: String?,
+    val driveUrl: String?
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,9 +103,12 @@ fun DetailKelasScreen(
             existingKelas = kelas,
             isDark = state.isDarkMode,
             onDismiss = { showEditKelasSheet = false },
-            onSave = { sem, nama, dosen, icon, logoUri, warna ->
+            onSave = { sem, nama, dosen, icon, logoUri, warna, hari, jamMulai, jamSelesai, ruangan, reminderAktif ->
                 showEditKelasSheet = false
-                pendingEditKelas = PendingEditKelasData(sem, nama, dosen, icon, logoUri, warna)
+                pendingEditKelas = PendingEditKelasData(
+                    sem, nama, dosen, icon, logoUri, warna,
+                    hari, jamMulai, jamSelesai, ruangan, reminderAktif
+                )
             }
         )
     }
@@ -103,7 +126,12 @@ fun DetailKelasScreen(
                         data.namaDosen,
                         data.iconName,
                         data.logoUri,
-                        data.warnaLabel
+                        data.warnaLabel,
+                        data.jadwalHari,
+                        data.jadwalJamMulai,
+                        data.jadwalJamSelesai,
+                        data.ruangan,
+                        data.reminderKelasAktif
                     )
                     pendingEditKelas = null
                 }) { Text("Ya, Simpan") }
@@ -156,13 +184,15 @@ fun DetailKelasScreen(
         TugasFormDialog(
             existing = tugasFormTarget.second,
             onDismiss = { tugasFormTarget = false to null },
-            onSave = { judul, desc, prio, deadline ->
+            onSave = { judul, desc, prio, deadline, pdfUri, pdfName, driveUrl ->
                 val existingTugas = tugasFormTarget.second
                 tugasFormTarget = false to null
                 if (existingTugas == null) {
-                    viewModel.tambahTugas(judul, desc, prio, deadline)
+                    viewModel.tambahTugas(judul, desc, prio, deadline, pdfUri, pdfName, driveUrl)
                 } else {
-                    pendingEditTugas = PendingEditTugasData(existingTugas, judul, desc, prio, deadline)
+                    pendingEditTugas = PendingEditTugasData(
+                        existingTugas, judul, desc, prio, deadline, pdfUri, pdfName, driveUrl
+                    )
                 }
             }
         )
@@ -175,7 +205,16 @@ fun DetailKelasScreen(
             text = { Text("Apakah Anda yakin ingin memperbarui tugas \"${data.judul}\"?") },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.editTugas(data.existing, data.judul, data.deskripsi, data.prioritas, data.deadline)
+                    viewModel.editTugas(
+                        data.existing,
+                        data.judul,
+                        data.deskripsi,
+                        data.prioritas,
+                        data.deadline,
+                        data.pdfUri,
+                        data.pdfName,
+                        data.driveUrl
+                    )
                     pendingEditTugas = null
                 }) { Text("Ya, Simpan") }
             },
@@ -379,6 +418,49 @@ fun DetailKelasScreen(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
+
+                        // Info Jadwal Kelas & Status Reminder
+                        val namaHari = getNamaHari(kelas.jadwalHari)
+                        if (namaHari != null || !kelas.jadwalJamMulai.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Schedule,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                val jadwalText = buildString {
+                                    if (namaHari != null) append(namaHari)
+                                    if (!kelas.jadwalJamMulai.isNullOrBlank()) {
+                                        if (isNotEmpty()) append(" • ")
+                                        append(kelas.jadwalJamMulai)
+                                        if (!kelas.jadwalJamSelesai.isNullOrBlank()) append(" - ${kelas.jadwalJamSelesai}")
+                                    }
+                                    if (!kelas.ruangan.isNullOrBlank()) append(" (${kelas.ruangan})")
+                                }
+                                Text(
+                                    text = jadwalText,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (kelas.reminderKelasAktif) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.NotificationsActive,
+                                        contentDescription = "Pengingat aktif",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -461,6 +543,7 @@ fun DetailKelasScreen(
             val currentKelasId = kelas?.id ?: 0
             CatatanTabContent(
                 catatanList = state.catatanList,
+                kelasLabel = kelas?.namaKelas ?: "Mata Kuliah",
                 accentColor = accent,
                 bgColor = bg,
                 onTambahCatatan = { onOpenCatatanEditor(currentKelasId, null) },
@@ -593,6 +676,7 @@ private fun TugasDetailCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
 
     val (badgeText, badgeColor, badgeBg) = if (tugas.isSelesai) {
@@ -684,6 +768,71 @@ private fun TugasDetailCard(
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                // Chip Lampiran PDF / Link Drive
+                if (!tugas.pdfUri.isNullOrBlank() || !tugas.driveUrl.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!tugas.pdfUri.isNullOrBlank()) {
+                            Surface(
+                                onClick = { openTugasPdf(context, tugas.pdfUri, tugas.pdfName) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PictureAsPdf,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = tugas.pdfName ?: "Lampiran PDF",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 120.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (!tugas.driveUrl.isNullOrBlank()) {
+                            Surface(
+                                onClick = { openDriveLink(context, tugas.driveUrl) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.OpenInNew,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Link Drive",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Row {
@@ -712,6 +861,7 @@ private fun TugasDetailCard(
 @Composable
 private fun CatatanTabContent(
     catatanList: List<CatatanEntity>,
+    kelasLabel: String,
     accentColor: Color,
     bgColor: Color,
     onTambahCatatan: () -> Unit,
@@ -719,6 +869,7 @@ private fun CatatanTabContent(
     onEditCatatan: (CatatanEntity) -> Unit,
     onRequestDeleteCatatan: (CatatanEntity) -> Unit
 ) {
+    val context = LocalContext.current
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
 
     LazyColumn(
@@ -817,6 +968,24 @@ private fun CatatanTabContent(
                             }
                             Row {
                                 IconButton(
+                                    onClick = {
+                                        exportCatatanToPdfAndShare(
+                                            context = context,
+                                            catatan = catatan,
+                                            kategoriLabel = kelasLabel
+                                        )
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PictureAsPdf,
+                                        contentDescription = "Ekspor ke PDF",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                IconButton(
                                     onClick = { onEditCatatan(catatan) },
                                     modifier = Modifier.size(28.dp)
                                 ) {
@@ -899,12 +1068,30 @@ private fun CatatanTabContent(
 private fun TugasFormDialog(
     existing: TugasEntity?,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Long) -> Unit
+    onSave: (String, String, String, Long, String?, String?, String?) -> Unit
 ) {
+    val context = LocalContext.current
     val isEdit = existing != null
     var judul by remember { mutableStateOf(existing?.judulTugas ?: "") }
     var deskripsi by remember { mutableStateOf(existing?.deskripsi ?: "") }
     var prioritas by remember { mutableStateOf(existing?.prioritas ?: "HIGH") }
+    var pdfUri by remember { mutableStateOf(existing?.pdfUri) }
+    var pdfName by remember { mutableStateOf(existing?.pdfName) }
+    var driveUrl by remember { mutableStateOf(existing?.driveUrl ?: "") }
+
+    val pdfPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val saved = copyPdfToInternalStorage(context, uri)
+            if (saved != null) {
+                pdfUri = saved.first
+                pdfName = saved.second
+            } else {
+                Toast.makeText(context, "Gagal memuat file PDF", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val initialCal = remember(existing) {
         Calendar.getInstance().apply {
@@ -1106,11 +1293,84 @@ private fun TugasFormDialog(
                         )
                     }
                 }
+
+                // 4. Lampiran PDF & Link Google Drive
+                Text("Lampiran (Opsional)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+
+                if (pdfUri.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = { pdfPickerLauncher.launch(arrayOf("application/pdf")) },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Lampirkan File PDF", fontSize = 12.sp)
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = pdfName ?: "File PDF",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    pdfUri = null
+                                    pdfName = null
+                                },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Hapus PDF",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = driveUrl,
+                    onValueChange = { driveUrl = it },
+                    label = { Text("Link Google Drive (Opsional)") },
+                    placeholder = { Text("https://drive.google.com/...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(judul, deskripsi, prioritas, selectedDeadlineMillis) },
+                onClick = {
+                    onSave(
+                        judul,
+                        deskripsi,
+                        prioritas,
+                        selectedDeadlineMillis,
+                        pdfUri,
+                        pdfName,
+                        driveUrl.trim().takeIf { it.isNotBlank() }
+                    )
+                },
                 enabled = judul.isNotBlank()
             ) {
                 Text(if (isEdit) "Simpan" else "Tambah")
@@ -1120,4 +1380,61 @@ private fun TugasFormDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+}
+
+private fun copyPdfToInternalStorage(context: Context, uri: Uri): Pair<String, String>? {
+    return try {
+        var displayName = "Lampiran_${System.currentTimeMillis()}.pdf"
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && nameIdx >= 0) {
+                displayName = cursor.getString(nameIdx) ?: displayName
+            }
+        }
+        val dir = File(context.filesDir, "note_files").apply { mkdirs() }
+        val safeName = displayName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val destFile = File(dir, "tugas_${System.currentTimeMillis()}_$safeName")
+
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(destFile).use { output ->
+                input.copyTo(output)
+            }
+        } ?: return null
+
+        destFile.absolutePath to displayName
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun openTugasPdf(context: Context, path: String, name: String?) {
+    try {
+        val file = File(path)
+        if (!file.exists()) {
+            Toast.makeText(context, "File PDF tidak ditemukan", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Buka ${name ?: "PDF"} dengan"))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Tidak ada aplikasi pembuka PDF", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun openDriveLink(context: Context, url: String) {
+    try {
+        val fixedUrl = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(fixedUrl))
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, "Link tidak valid atau tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+    }
 }

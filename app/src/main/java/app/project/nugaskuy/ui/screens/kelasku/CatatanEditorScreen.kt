@@ -64,6 +64,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import app.project.nugaskuy.data.local.LocalMediaStorage
 import java.io.File
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 
 private enum class HeadingOption(val label: String, val scale: Float) {
     NORMAL("Normal", 1.0f),
@@ -168,6 +172,44 @@ fun CatatanEditorScreen(
             if (saved != null) {
                 fileAttachments = fileAttachments + saved
             }
+        }
+    }
+// Launcher Voice-to-Text (Dikte Suara -> Teks)
+    val voiceInputLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spokenText = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spokenText.isNullOrBlank()) {
+                richEditTextRef?.let { et ->
+                    val editable = et.text
+                    val cursor = et.selectionStart.coerceIn(0, editable.length)
+                    val needSpace = cursor > 0 && !editable[cursor - 1].isWhitespace()
+                    val textToInsert = if (needSpace) " $spokenText" else spokenText
+                    editable.insert(cursor, textToInsert)
+                    et.setSelection((cursor + textToInsert.length).coerceAtMost(editable.length))
+                }
+            }
+        }
+    }
+
+    val launchVoiceToText = {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Bicara untuk mendikte catatan...")
+        }
+        try {
+            voiceInputLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "Fitur Voice-to-Text tidak tersedia di perangkat ini",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -490,6 +532,14 @@ fun CatatanEditorScreen(
                                 onClick = {
                                     filePickerLauncher.launch(arrayOf("*/*"))
                                 }
+                            )
+                        }
+                        item {
+                            ToolbarIconButton(
+                                icon = Icons.Rounded.Mic,
+                                desc = "Voice to Text",
+                                tint = MaterialTheme.colorScheme.primary,
+                                onClick = launchVoiceToText
                             )
                         }
                     }

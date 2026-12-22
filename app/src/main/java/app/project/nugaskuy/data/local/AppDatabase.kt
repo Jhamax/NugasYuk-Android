@@ -20,7 +20,7 @@ import app.project.nugaskuy.data.local.entity.UserEntity
         FocusSessionEntity::class,
         NotifikasiEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
