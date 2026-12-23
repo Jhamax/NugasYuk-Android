@@ -25,7 +25,7 @@ enum class CatatanFilterType(val label: String) {
     SEMUA("Semua"),
     UMUM("Catatan Umum"),
     KELAS("Catatan Kelas"),
-    BERLAMPIRAN("Ada Lampiran")
+    BERLAMPIRAN("Ada Lampirban")
 }
 
 enum class CatatanSortOrder(val label: String) {
