@@ -59,25 +59,50 @@ class DetailKelasViewModel @Inject constructor(
         namaDosen: String,
         iconName: String,
         logoUri: String?,
-        warnaLabel: String
+        warnaLabel: String,
+        jadwalHari: Int? = null,
+        jadwalJamMulai: String? = null,
+        jadwalJamSelesai: String? = null,
+        ruangan: String? = null,
+        reminderKelasAktif: Boolean = false
     ) {
         val current = uiState.value.kelas ?: return
         if (namaKelas.isBlank() || namaDosen.isBlank()) return
         viewModelScope.launch {
-            produktifDao.updateKelas(
-                current.copy(
-                    semester = semester.trim(),
-                    namaKelas = namaKelas.trim(),
-                    namaDosen = namaDosen.trim(),
-                    iconName = iconName,
-                    logoUri = logoUri,
-                    warnaLabel = warnaLabel
-                )
+            val cleanJamMulai = jadwalJamMulai?.takeIf { it.isNotBlank() }
+            val activeReminder = reminderKelasAktif && jadwalHari != null && cleanJamMulai != null
+            val updated = current.copy(
+                semester = semester.trim(),
+                namaKelas = namaKelas.trim(),
+                namaDosen = namaDosen.trim(),
+                iconName = iconName,
+                logoUri = logoUri,
+                warnaLabel = warnaLabel,
+                jadwalHari = jadwalHari,
+                jadwalJamMulai = cleanJamMulai,
+                jadwalJamSelesai = jadwalJamSelesai?.takeIf { it.isNotBlank() },
+                ruangan = ruangan?.trim()?.takeIf { it.isNotBlank() },
+                reminderKelasAktif = activeReminder
             )
+            produktifDao.updateKelas(updated)
+
+            if (updated.isAktif && updated.reminderKelasAktif) {
+                taskNotificationHelper.scheduleKelasReminder(updated)
+            } else {
+                taskNotificationHelper.cancelKelasReminder(updated.id)
+            }
         }
     }
 
-    fun tambahTugas(judul: String, deskripsi: String, prioritas: String, deadlineMillis: Long) {
+    fun tambahTugas(
+        judul: String,
+        deskripsi: String,
+        prioritas: String,
+        deadlineMillis: Long,
+        pdfUri: String? = null,
+        pdfName: String? = null,
+        driveUrl: String? = null
+    ) {
         val kelas = uiState.value.kelas ?: return
         if (judul.isBlank()) return
         viewModelScope.launch {
@@ -87,7 +112,10 @@ class DetailKelasViewModel @Inject constructor(
                 judulTugas = judul.trim(),
                 deskripsi = deskripsi.trim(),
                 prioritas = prioritas,
-                deadlineTimestamp = deadlineMillis
+                deadlineTimestamp = deadlineMillis,
+                pdfUri = pdfUri?.takeIf { it.isNotBlank() },
+                pdfName = pdfName?.trim()?.takeIf { it.isNotBlank() },
+                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() }
             )
             val generatedId = produktifDao.insertTugas(newTugas).toInt()
             taskNotificationHelper.scheduleTaskReminders(
@@ -102,7 +130,10 @@ class DetailKelasViewModel @Inject constructor(
         judul: String,
         deskripsi: String,
         prioritas: String,
-        deadlineMillis: Long
+        deadlineMillis: Long,
+        pdfUri: String? = null,
+        pdfName: String? = null,
+        driveUrl: String? = null
     ) {
         val namaKelas = uiState.value.kelas?.namaKelas ?: "Mata Kuliah"
         if (judul.isBlank()) return
@@ -111,7 +142,10 @@ class DetailKelasViewModel @Inject constructor(
                 judulTugas = judul.trim(),
                 deskripsi = deskripsi.trim(),
                 prioritas = prioritas,
-                deadlineTimestamp = deadlineMillis
+                deadlineTimestamp = deadlineMillis,
+                pdfUri = pdfUri?.takeIf { it.isNotBlank() },
+                pdfName = pdfName?.trim()?.takeIf { it.isNotBlank() },
+                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() }
             )
             produktifDao.updateTugas(updated)
             taskNotificationHelper.scheduleTaskReminders(updated, namaKelas)
@@ -150,14 +184,21 @@ class DetailKelasViewModel @Inject constructor(
     fun toggleStatusKelas() {
         val kelas = uiState.value.kelas ?: return
         viewModelScope.launch {
-            produktifDao.updateKelas(kelas.copy(isAktif = !kelas.isAktif))
+            val updated = kelas.copy(isAktif = !kelas.isAktif)
+            produktifDao.updateKelas(updated)
+            if (updated.isAktif && updated.reminderKelasAktif) {
+                taskNotificationHelper.scheduleKelasReminder(updated)
+            } else {
+                taskNotificationHelper.cancelKelasReminder(updated.id)
+            }
         }
     }
 
     fun hapusKelas() {
         val kelas = uiState.value.kelas ?: return
         viewModelScope.launch {
-            // 1. Batalkan seluruh alarm notifikasi untuk tugas aktif pada kelas ini
+            // 1. Batalkan alarm pengingat kelas & seluruh tugas aktif pada kelas ini
+            taskNotificationHelper.cancelKelasReminder(kelas.id)
             val activeTugas = produktifDao.getActiveTugasByKelasSync(kelas.id)
             activeTugas.forEach { taskNotificationHelper.cancelTaskReminders(it.id) }
 

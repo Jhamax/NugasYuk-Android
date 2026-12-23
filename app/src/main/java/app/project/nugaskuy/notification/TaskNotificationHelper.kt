@@ -15,12 +15,14 @@ import androidx.core.content.ContextCompat
 import app.project.nugaskuy.MainActivity
 import app.project.nugaskuy.R
 import app.project.nugaskuy.data.local.dao.ProduktifDao
+import app.project.nugaskuy.data.local.entity.KelasEntity
 import app.project.nugaskuy.data.local.entity.NotifikasiEntity
 import app.project.nugaskuy.data.local.entity.TugasEntity
 import app.project.nugaskuy.data.preferences.SessionManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -37,14 +39,17 @@ class TaskNotificationHelper @Inject constructor(
         const val CHANNEL_TASK_NO_VIBRATE_ID = "nugasyuk_task_reminders_no_vibrate_v2"
         const val EXTRA_TUGAS_ID = "extra_tugas_id"
         const val EXTRA_REMINDER_TYPE = "extra_reminder_type"
+        const val EXTRA_KELAS_ID = "extra_kelas_id"
 
         const val TYPE_H1 = "DEADLINE_H1"
         const val TYPE_H3 = "DEADLINE_H3"
         const val TYPE_OVERDUE = "OVERDUE"
         const val TYPE_COMPLETED = "TUGAS_SELESAI"
+        const val TYPE_KELAS_REMINDER = "KELAS_REMINDER"
 
         private const val HOURS_24_MILLIS = 24L * 60L * 60L * 1000L
         private const val HOURS_3_MILLIS = 3L * 60L * 60L * 1000L
+        private const val MINUTES_BEFORE_CLASS = 15
     }
 
     init {
@@ -60,7 +65,7 @@ class TaskNotificationHelper @Inject constructor(
                 "Pengingat & Histori Tugas",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, dan tugas selesai (dengan getar)"
+                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, tugas selesai, dan jadwal kelas (dengan getar)"
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
                 setShowBadge(true)
@@ -71,7 +76,7 @@ class TaskNotificationHelper @Inject constructor(
                 "Pengingat & Histori Tugas (Tanpa Getar)",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pengingat tugas tanpa getaran perangkat"
+                description = "Notifikasi pengingat tugas dan jadwal kelas tanpa getaran perangkat"
                 vibrationPattern = null
                 enableVibration(false)
                 setShowBadge(true)
@@ -168,6 +173,69 @@ class TaskNotificationHelper @Inject constructor(
                 alarmManager.cancel(pi)
                 pi.cancel()
             }
+        }
+    }
+
+    /**
+     * Menjadwalkan pengingat kelas mingguan 15 menit sebelum jadwal mulai.
+     */
+    fun scheduleKelasReminder(kelas: KelasEntity) {
+        cancelKelasReminder(kelas.id)
+        if (!kelas.isAktif || !kelas.reminderKelasAktif) return
+
+        val hari = kelas.jadwalHari ?: return
+        val jamMulai = kelas.jadwalJamMulai ?: return
+        val parts = jamMulai.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: return
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: return
+
+        val targetCalendarDay = if (hari == 7) Calendar.SUNDAY else hari + 1
+        val now = System.currentTimeMillis()
+
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_WEEK, targetCalendarDay)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.MINUTE, -MINUTES_BEFORE_CLASS)
+            if (timeInMillis <= now) {
+                add(Calendar.WEEK_OF_YEAR, 1)
+            }
+        }
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, KelasReminderReceiver::class.java).apply {
+            putExtra(EXTRA_KELAS_ID, kelas.id)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            800_000 + kelas.id,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent)
+        }
+    }
+
+    fun cancelKelasReminder(kelasId: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, KelasReminderReceiver::class.java).apply {
+            putExtra(EXTRA_KELAS_ID, kelasId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            800_000 + kelasId,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pi != null) {
+            alarmManager.cancel(pi)
+            pi.cancel()
         }
     }
 

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 interface ProduktifDao {
     // --- KELAS ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertKelas(kelas: KelasEntity)
+    suspend fun insertKelas(kelas: KelasEntity): Long
 
     @Update
     suspend fun updateKelas(kelas: KelasEntity)

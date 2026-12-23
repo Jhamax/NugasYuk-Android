@@ -6,6 +6,7 @@ import app.project.nugaskuy.data.local.dao.ProduktifDao
 import app.project.nugaskuy.data.local.entity.KelasEntity
 import app.project.nugaskuy.data.local.entity.TugasEntity
 import app.project.nugaskuy.data.preferences.SessionManager
+import app.project.nugaskuy.notification.TaskNotificationHelper
 import app.project.nugaskuy.ui.components.SEMESTER_OPTIONS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +35,7 @@ data class KelaskuUiState(
 @HiltViewModel
 class KelaskuViewModel @Inject constructor(
     private val produktifDao: ProduktifDao,
+    private val taskNotificationHelper: TaskNotificationHelper,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
@@ -119,23 +121,35 @@ class KelaskuViewModel @Inject constructor(
         namaDosen: String,
         iconName: String,
         logoUri: String?,
-        warnaLabel: String
+        warnaLabel: String,
+        jadwalHari: Int? = null,
+        jadwalJamMulai: String? = null,
+        jadwalJamSelesai: String? = null,
+        ruangan: String? = null,
+        reminderKelasAktif: Boolean = false
     ) {
         val uid = currentUserId.value ?: return
         if (namaKelas.isBlank() || namaDosen.isBlank()) return
         viewModelScope.launch {
-            produktifDao.insertKelas(
-                KelasEntity(
-                    userId = uid,
-                    namaKelas = namaKelas.trim(),
-                    namaDosen = namaDosen.trim(),
-                    semester = semester.trim(),
-                    iconName = iconName,
-                    logoUri = logoUri,
-                    warnaLabel = warnaLabel,
-                    isAktif = true
-                )
+            val newKelas = KelasEntity(
+                userId = uid,
+                namaKelas = namaKelas.trim(),
+                namaDosen = namaDosen.trim(),
+                semester = semester.trim(),
+                iconName = iconName,
+                logoUri = logoUri,
+                warnaLabel = warnaLabel,
+                isAktif = true,
+                jadwalHari = jadwalHari,
+                jadwalJamMulai = jadwalJamMulai?.takeIf { it.isNotBlank() },
+                jadwalJamSelesai = jadwalJamSelesai?.takeIf { it.isNotBlank() },
+                ruangan = ruangan?.trim()?.takeIf { it.isNotBlank() },
+                reminderKelasAktif = reminderKelasAktif && jadwalHari != null && !jadwalJamMulai.isNullOrBlank()
             )
+            val generatedId = produktifDao.insertKelas(newKelas).toInt()
+            if (newKelas.reminderKelasAktif) {
+                taskNotificationHelper.scheduleKelasReminder(newKelas.copy(id = generatedId))
+            }
         }
     }
 }

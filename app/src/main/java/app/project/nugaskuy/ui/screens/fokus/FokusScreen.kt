@@ -46,6 +46,7 @@ import app.project.nugaskuy.ui.theme.LabelGreen
 import app.project.nugaskuy.ui.theme.LabelGreenBg
 import java.text.SimpleDateFormat
 import java.util.*
+import app.project.nugaskuy.ui.components.exportCatatanToPdfAndShare
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1201,6 +1202,28 @@ fun FokusScreen(
                             }
 
                             Row {
+                                IconButton(
+                                    onClick = {
+                                        val labelKategori = if (isCatatanUmum) {
+                                            "Catatan Umum"
+                                        } else {
+                                            kelasTerkait?.namaKelas ?: "Mata Kuliah"
+                                        }
+                                        exportCatatanToPdfAndShare(
+                                            context = context,
+                                            catatan = catatan,
+                                            kategoriLabel = labelKategori
+                                        )
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PictureAsPdf,
+                                        contentDescription = "Ekspor ke PDF",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
                                 IconButton(
                                     onClick = { onOpenCatatanEditor(catatan.kelasId, catatan.id) },
                                     modifier = Modifier.size(28.dp)

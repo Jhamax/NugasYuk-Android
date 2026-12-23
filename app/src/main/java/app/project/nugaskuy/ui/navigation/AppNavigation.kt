@@ -1,8 +1,16 @@
 package app.project.nugaskuy.ui.navigation
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
@@ -10,13 +18,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import app.project.nugaskuy.R
+import app.project.nugaskuy.ui.asisten.AsistenAction
+import app.project.nugaskuy.ui.asisten.AsistenScreen
+import app.project.nugaskuy.ui.asisten.AsistenViewModel
 import app.project.nugaskuy.ui.components.*
 import app.project.nugaskuy.ui.screens.auth.LoginScreen
 import app.project.nugaskuy.ui.screens.auth.RegisterScreen
@@ -35,6 +51,7 @@ sealed class Screen(val route: String) {
     data object Register : Screen("register")
     data object Main : Screen("main")
     data object Notifikasi : Screen("notifikasi")
+    data object Asisten : Screen("asisten")
     data object DetailKelas : Screen("detail_kelas/{kelasId}") {
         fun createRoute(kelasId: Int) = "detail_kelas/$kelasId"
     }
@@ -70,6 +87,7 @@ fun AppNavigation(isLoggedIn: Boolean) {
     val rootNavController = rememberNavController()
     val startDestination = if (isLoggedIn) Screen.Main.route else Screen.Login.route
     var pendingBottomTabRoute by remember { mutableStateOf<String?>(null) }
+    var pendingOpenAddKelas by remember { mutableStateOf(false) }
 
     NavHost(
         navController = rootNavController,
@@ -100,12 +118,19 @@ fun AppNavigation(isLoggedIn: Boolean) {
         composable(Screen.Main.route) {
             MainScaffold(
                 pendingTabRoute = pendingBottomTabRoute,
-                onPendingTabConsumed = { pendingBottomTabRoute = null },
+                pendingOpenAddKelas = pendingOpenAddKelas,
+                onPendingTabConsumed = {
+                    pendingBottomTabRoute = null
+                    pendingOpenAddKelas = false
+                },
                 onNavigateToDetailKelas = { kelasId ->
                     rootNavController.navigate(Screen.DetailKelas.createRoute(kelasId))
                 },
                 onOpenNotifikasi = {
                     rootNavController.navigate(Screen.Notifikasi.route)
+                },
+                onOpenAsisten = {
+                    rootNavController.navigate(Screen.Asisten.route)
                 },
                 onOpenCatatanDetail = { kelasId, catatanId ->
                     rootNavController.navigate(Screen.CatatanDetail.createRoute(kelasId, catatanId))
@@ -130,6 +155,62 @@ fun AppNavigation(isLoggedIn: Boolean) {
                 onNavigateToRiwayat = {
                     pendingBottomTabRoute = BottomNavItem.Riwayat.route
                     rootNavController.popBackStack()
+                }
+            )
+        }
+
+        composable(Screen.Asisten.route) {
+            val vm: AsistenViewModel = hiltViewModel()
+            AsistenScreen(
+                viewModel = vm,
+                onBack = { rootNavController.popBackStack() },
+                onNavigateAction = { action ->
+                    when (action) {
+                        is AsistenAction.BukaCatatan -> {
+                            rootNavController.navigate(
+                                Screen.CatatanDetail.createRoute(action.kelasId, action.catatanId)
+                            )
+                        }
+                        is AsistenAction.BukaKelas -> {
+                            rootNavController.navigate(Screen.DetailKelas.createRoute(action.kelasId))
+                        }
+                        is AsistenAction.BukaTugas -> {
+                            rootNavController.navigate(Screen.DetailKelas.createRoute(action.kelasId))
+                        }
+                        is AsistenAction.TambahCatatan -> {
+                            if (action.kelasId != null) {
+                                rootNavController.navigate(
+                                    Screen.CatatanEditor.createRoute(action.kelasId)
+                                )
+                            } else {
+                                pendingBottomTabRoute = BottomNavItem.Kelasku.route
+                                rootNavController.popBackStack()
+                            }
+                        }
+                        is AsistenAction.TambahTugas -> {
+                            if (action.kelasId != null) {
+                                rootNavController.navigate(
+                                    Screen.DetailKelas.createRoute(action.kelasId)
+                                )
+                            } else {
+                                pendingBottomTabRoute = BottomNavItem.Kelasku.route
+                                rootNavController.popBackStack()
+                            }
+                        }
+                        AsistenAction.TambahKelas -> {
+                            pendingOpenAddKelas = true
+                            pendingBottomTabRoute = BottomNavItem.Kelasku.route
+                            rootNavController.popBackStack()
+                        }
+                        AsistenAction.MulaiFokus -> {
+                            pendingBottomTabRoute = BottomNavItem.Fokus.route
+                            rootNavController.popBackStack()
+                        }
+                        AsistenAction.BukaNotifikasi -> {
+                            rootNavController.navigate(Screen.Notifikasi.route)
+                        }
+                        AsistenAction.TandaiSemuaNotifDibaca -> Unit
+                    }
                 }
             )
         }
@@ -182,9 +263,11 @@ fun AppNavigation(isLoggedIn: Boolean) {
 @Composable
 fun MainScaffold(
     pendingTabRoute: String?,
+    pendingOpenAddKelas: Boolean,
     onPendingTabConsumed: () -> Unit,
     onNavigateToDetailKelas: (Int) -> Unit,
     onOpenNotifikasi: () -> Unit,
+    onOpenAsisten: () -> Unit,
     onOpenCatatanDetail: (kelasId: Int, catatanId: Int) -> Unit,
     onOpenCatatanEditor: (kelasId: Int, catatanId: Int?) -> Unit,
     onLogout: () -> Unit,
@@ -194,6 +277,7 @@ fun MainScaffold(
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var openAddKelasTrigger by remember { mutableStateOf(false) }
+    var showAsistenBubble by remember { mutableStateOf(true) }
 
     val shouldShowTutorial by coachMarkViewModel.shouldShowTutorial.collectAsState()
     val coachMarkState = remember { CoachMarkState() }
@@ -214,8 +298,11 @@ fun MainScaffold(
         }
     }
 
-    LaunchedEffect(pendingTabRoute) {
+    LaunchedEffect(pendingTabRoute, pendingOpenAddKelas) {
         if (pendingTabRoute != null) {
+            if (pendingOpenAddKelas) {
+                openAddKelasTrigger = true
+            }
             navigateToTab(pendingTabRoute)
             onPendingTabConsumed()
         }
@@ -224,6 +311,65 @@ fun MainScaffold(
     CompositionLocalProvider(LocalCoachMarkState provides coachMarkState) {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
+                floatingActionButton = {
+                    if (currentRoute == BottomNavItem.Beranda.route) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (showAsistenBubble) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shadowElevation = 4.dp,
+                                    onClick = {
+                                        showAsistenBubble = false
+                                        onOpenAsisten()
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Butuh bantuan? Tanya aku!",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Tutup",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clickable { showAsistenBubble = false }
+                                        )
+                                    }
+                                }
+                            }
+
+                            FloatingActionButton(
+                                onClick = {
+                                    showAsistenBubble = false
+                                    onOpenAsisten()
+                                },
+                                shape = CircleShape,
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_nugasyuk),
+                                    contentDescription = "Asisten NugasYuk!",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                )
+                            }
+                        }
+                    }
+                },
                 bottomBar = {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         BottomNavItem.entries.forEach { item ->

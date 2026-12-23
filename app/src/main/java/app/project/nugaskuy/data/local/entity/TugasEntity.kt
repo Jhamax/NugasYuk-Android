@@ -14,5 +14,8 @@ data class TugasEntity(
     val prioritas: String = "MEDIUM", // "HIGH", "MEDIUM", "LOW"
     val deadlineTimestamp: Long,
     val isSelesai: Boolean = false,
-    val completedTimestamp: Long? = null
+    val completedTimestamp: Long? = null,
+    val pdfUri: String? = null,
+    val pdfName: String? = null,
+    val driveUrl: String? = null
 )
