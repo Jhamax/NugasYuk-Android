@@ -2,12 +2,15 @@ package app.project.nugaskuy.ui.screens.kelasku
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,7 +72,8 @@ private data class PendingEditTugasData(
     val deadline: Long,
     val pdfUri: String?,
     val pdfName: String?,
-    val driveUrl: String?
+    val driveUrl: String?,
+    val imageUri: String?
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,14 +190,14 @@ fun DetailKelasScreen(
         TugasFormDialog(
             existing = tugasFormTarget.second,
             onDismiss = { tugasFormTarget = false to null },
-            onSave = { judul, desc, prio, deadline, pdfUri, pdfName, driveUrl ->
+            onSave = { judul, desc, prio, deadline, pdfUri, pdfName, driveUrl, imageUri ->
                 val existingTugas = tugasFormTarget.second
                 tugasFormTarget = false to null
                 if (existingTugas == null) {
-                    viewModel.tambahTugas(judul, desc, prio, deadline, pdfUri, pdfName, driveUrl)
+                    viewModel.tambahTugas(judul, desc, prio, deadline, pdfUri, pdfName, driveUrl, imageUri)
                 } else {
                     pendingEditTugas = PendingEditTugasData(
-                        existingTugas, judul, desc, prio, deadline, pdfUri, pdfName, driveUrl
+                        existingTugas, judul, desc, prio, deadline, pdfUri, pdfName, driveUrl, imageUri
                     )
                 }
             }
@@ -213,7 +219,8 @@ fun DetailKelasScreen(
                         data.deadline,
                         data.pdfUri,
                         data.pdfName,
-                        data.driveUrl
+                        data.driveUrl,
+                        data.imageUri
                     )
                     pendingEditTugas = null
                 }) { Text("Ya, Simpan") }
@@ -769,8 +776,8 @@ private fun TugasDetailCard(
                     )
                 }
 
-                // Chip Lampiran PDF / Link Drive
-                if (!tugas.pdfUri.isNullOrBlank() || !tugas.driveUrl.isNullOrBlank()) {
+                // Chip Lampiran PDF / Gambar / Link Drive
+                if (!tugas.pdfUri.isNullOrBlank() || !tugas.imageUri.isNullOrBlank() || !tugas.driveUrl.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -800,7 +807,33 @@ private fun TugasDetailCard(
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 120.dp)
+                                        modifier = Modifier.widthIn(max = 100.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (!tugas.imageUri.isNullOrBlank()) {
+                            Surface(
+                                onClick = { openTugasImage(context, tugas.imageUri) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Gambar",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.tertiary
                                     )
                                 }
                             }
@@ -1068,7 +1101,7 @@ private fun CatatanTabContent(
 private fun TugasFormDialog(
     existing: TugasEntity?,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Long, String?, String?, String?) -> Unit
+    onSave: (String, String, String, Long, String?, String?, String?, String?) -> Unit
 ) {
     val context = LocalContext.current
     val isEdit = existing != null
@@ -1077,6 +1110,7 @@ private fun TugasFormDialog(
     var prioritas by remember { mutableStateOf(existing?.prioritas ?: "HIGH") }
     var pdfUri by remember { mutableStateOf(existing?.pdfUri) }
     var pdfName by remember { mutableStateOf(existing?.pdfName) }
+    var imageUri by remember { mutableStateOf(existing?.imageUri) }
     var driveUrl by remember { mutableStateOf(existing?.driveUrl ?: "") }
 
     val pdfPickerLauncher = rememberLauncherForActivityResult(
@@ -1089,6 +1123,19 @@ private fun TugasFormDialog(
                 pdfName = saved.second
             } else {
                 Toast.makeText(context, "Gagal memuat file PDF", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val savedPath = copyImageToInternalStorage(context, uri)
+            if (savedPath != null) {
+                imageUri = savedPath
+            } else {
+                Toast.makeText(context, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -1294,7 +1341,7 @@ private fun TugasFormDialog(
                     }
                 }
 
-                // 4. Lampiran PDF & Link Google Drive
+                // 4. Lampiran PDF, Gambar & Link Google Drive
                 Text("Lampiran (Opsional)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 
                 if (pdfUri.isNullOrBlank()) {
@@ -1348,6 +1395,79 @@ private fun TugasFormDialog(
                     }
                 }
 
+                val imageBitmap = remember(imageUri) {
+                    imageUri?.let { path ->
+                        val file = File(path)
+                        if (file.exists()) {
+                            BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                        } else null
+                    }
+                }
+
+                if (imageUri.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            imagePickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Lampirkan Gambar", fontSize = 12.sp)
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (imageBitmap != null) {
+                                Image(
+                                    bitmap = imageBitmap,
+                                    contentDescription = "Preview gambar tugas",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Rounded.Image,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Gambar terlampir",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { imageUri = null },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Hapus Gambar",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = driveUrl,
                     onValueChange = { driveUrl = it },
@@ -1368,7 +1488,8 @@ private fun TugasFormDialog(
                         selectedDeadlineMillis,
                         pdfUri,
                         pdfName,
-                        driveUrl.trim().takeIf { it.isNotBlank() }
+                        driveUrl.trim().takeIf { it.isNotBlank() },
+                        imageUri
                     )
                 },
                 enabled = judul.isNotBlank()
@@ -1407,6 +1528,23 @@ private fun copyPdfToInternalStorage(context: Context, uri: Uri): Pair<String, S
     }
 }
 
+private fun copyImageToInternalStorage(context: Context, uri: Uri): String? {
+    return try {
+        val dir = File(context.filesDir, "note_files").apply { mkdirs() }
+        val destFile = File(dir, "tugas_img_${System.currentTimeMillis()}.jpg")
+
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(destFile).use { output ->
+                input.copyTo(output)
+            }
+        } ?: return null
+
+        destFile.absolutePath
+    } catch (_: Exception) {
+        null
+    }
+}
+
 private fun openTugasPdf(context: Context, path: String, name: String?) {
     try {
         val file = File(path)
@@ -1426,6 +1564,28 @@ private fun openTugasPdf(context: Context, path: String, name: String?) {
         context.startActivity(Intent.createChooser(intent, "Buka ${name ?: "PDF"} dengan"))
     } catch (_: Exception) {
         Toast.makeText(context, "Tidak ada aplikasi pembuka PDF", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun openTugasImage(context: Context, path: String) {
+    try {
+        val file = File(path)
+        if (!file.exists()) {
+            Toast.makeText(context, "File gambar tidak ditemukan", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "image/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Buka gambar dengan"))
+    } catch (_: Exception) {
+        Toast.makeText(context, "Tidak ada aplikasi pembuka gambar", Toast.LENGTH_SHORT).show()
     }
 }
 

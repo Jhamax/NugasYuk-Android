@@ -1,14 +1,19 @@
 package app.project.nugaskuy.ui.screens.beranda
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
@@ -19,23 +24,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import app.project.nugaskuy.data.local.entity.AgendaEntity
 import app.project.nugaskuy.ui.components.KelasColorOption
 import app.project.nugaskuy.ui.components.KelasLogoBox
 import app.project.nugaskuy.ui.theme.*
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import java.io.File
+
+private val HARI_OPTIONS = listOf(
+    Calendar.MONDAY to "Sen",
+    Calendar.TUESDAY to "Sel",
+    Calendar.WEDNESDAY to "Rab",
+    Calendar.THURSDAY to "Kam",
+    Calendar.FRIDAY to "Jum",
+    Calendar.SATURDAY to "Sab",
+    Calendar.SUNDAY to "Min"
+)
+
+private fun formatHariRutinan(hariCsv: String): String {
+    val map = HARI_OPTIONS.toMap()
+    val names = hariCsv.split(",")
+        .mapNotNull { it.trim().toIntOrNull() }
+        .mapNotNull { map[it] }
+    return if (names.isEmpty()) "-" else names.joinToString(", ")
+}
 
 @Composable
 fun BerandaScreen(
@@ -44,9 +67,41 @@ fun BerandaScreen(
     onTambahKelas: () -> Unit,
     onNavigateToDetailKelas: (Int) -> Unit,
     onOpenNotifikasi: () -> Unit,
+    onOpenKalender: () -> Unit,
     viewModel: BerandaViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showAgendaDialog by remember { mutableStateOf(false) }
+    var agendaToEdit by remember { mutableStateOf<AgendaEntity?>(null) }
+    var agendaFilter by remember { mutableStateOf("SEMUA") }
+
+    val filteredAgenda = remember(state.agendaList, agendaFilter) {
+        when (agendaFilter) {
+            "SEMUA" -> state.agendaList
+            "RUTINAN" -> state.agendaList.filter { it.isRutinan }
+            else -> state.agendaList.filter { it.kategori.equals(agendaFilter, ignoreCase = true) }
+        }
+    }
+
+    if (showAgendaDialog) {
+        AgendaFormDialog(
+            existing = agendaToEdit,
+            onDismiss = {
+                showAgendaDialog = false
+                agendaToEdit = null
+            },
+            onSave = { judul, kategori, tanggalMillis, catatan, isRutinan, hariRutinan ->
+                val target = agendaToEdit
+                if (target == null) {
+                    viewModel.tambahAgenda(judul, kategori, tanggalMillis, catatan, isRutinan, hariRutinan)
+                } else {
+                    viewModel.editAgenda(target, judul, kategori, tanggalMillis, catatan, isRutinan, hariRutinan)
+                }
+                showAgendaDialog = false
+                agendaToEdit = null
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -77,7 +132,25 @@ fun BerandaScreen(
 
         // 3. MINI CALENDAR (Minggu Ini)
         item {
-            MiniCalendarSection(tugasList = state.deadlineMendesak)
+            MiniCalendarSection(
+                tugasList = state.deadlineMendesak,
+                onClick = onOpenKalender
+            )
+        }
+
+        // 3b. TIMELINE JADWAL HARI INI (Kelas + Agenda/Rutinan + Deadline Tugas)
+        item {
+            JadwalHariIniTimelineSection(
+                items = state.jadwalHariIni,
+                isDark = state.isDarkMode,
+                onItemClick = { item ->
+                    item.kelasId?.let { onNavigateToDetailKelas(it) }
+                },
+                onTambahAgenda = {
+                    agendaToEdit = null
+                    showAgendaDialog = true
+                }
+            )
         }
 
         // 4. PRODUCTIVITY STATS
@@ -129,7 +202,7 @@ fun BerandaScreen(
                 )
             }
         } else {
-            items(state.deadlineMendesak, key = { it.tugas.id }) { item ->
+            items(state.deadlineMendesak, key = { "tugas_${it.tugas.id}" }) { item ->
                 DeadlineItemCard(
                     item = item,
                     isDark = state.isDarkMode,
@@ -138,6 +211,116 @@ fun BerandaScreen(
                 )
             }
         }
+
+        // 7. AGENDA & PENGINGAT (Rutinan, UH, UTS, UAS, (pribadi))
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Agenda & Pengingat",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Rutinan mingguan, UH, UTS, UAS & (pribadi)",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            agendaToEdit = null
+                            showAgendaDialog = true
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Tambah", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+
+                // Filter kategori agenda
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "SEMUA" to "Semua",
+                        "RUTINAN" to "Rutinan",
+                        "UH" to "UH",
+                        "UTS" to "UTS",
+                        "UAS" to "UAS",
+                        "PRIBADI" to "(pribadi)"
+                    ).forEach { (key, label) ->
+                        val selected = agendaFilter == key
+                        FilterChip(
+                            selected = selected,
+                            onClick = { agendaFilter = key },
+                            label = {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredAgenda.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Outlined.EventNote,
+                    title = "Belum ada agenda",
+                    subtitle = "Ketuk '+ Tambah' untuk mencatat rutinan mingguan, UH, UTS, UAS, atau pengingat (pribadi).",
+                    onClick = {
+                        agendaToEdit = null
+                        showAgendaDialog = true
+                    }
+                )
+            }
+        } else {
+            items(filteredAgenda, key = { "agenda_${it.id}" }) { agenda ->
+                AgendaItemCard(
+                    agenda = agenda,
+                    isDark = state.isDarkMode,
+                    onToggle = { viewModel.toggleAgendaSelesai(agenda) },
+                    onEdit = {
+                        agendaToEdit = agenda
+                        showAgendaDialog = true
+                    },
+                    onDelete = { viewModel.hapusAgenda(agenda) }
+                )
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
@@ -259,6 +442,7 @@ private fun HeaderSection(
         }
     }
 }
+
 @Composable
 private fun QuickActionSection(
     onMulaiFokus: () -> Unit,
@@ -352,7 +536,10 @@ private fun QuickActionSection(
 }
 
 @Composable
-private fun MiniCalendarSection(tugasList: List<DeadlineTugasUiModel>) {
+private fun MiniCalendarSection(
+    tugasList: List<DeadlineTugasUiModel>,
+    onClick: () -> Unit
+) {
     val calendar = remember { Calendar.getInstance() }
     val todayDayOfYear = calendar.get(Calendar.DAY_OF_YEAR)
     val monthYearText = remember {
@@ -392,6 +579,7 @@ private fun MiniCalendarSection(tugasList: List<DeadlineTugasUiModel>) {
         }
 
         Surface(
+            onClick = onClick,
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
@@ -448,6 +636,153 @@ private fun MiniCalendarSection(tugasList: List<DeadlineTugasUiModel>) {
                                     else Color.Transparent
                                 )
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JadwalHariIniTimelineSection(
+    items: List<JadwalTimelineItem>,
+    isDark: Boolean,
+    onItemClick: (JadwalTimelineItem) -> Unit,
+    onTambahAgenda: () -> Unit
+) {
+    val todayLabel = remember {
+        SimpleDateFormat("EEEE, dd MMM", Locale("id", "ID")).format(Date())
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Jadwal Hari Ini",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = todayLabel,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (items.isEmpty()) {
+            EmptyStateCard(
+                icon = Icons.Outlined.EventAvailable,
+                title = "Belum ada jadwal hari ini",
+                subtitle = "Kelas, aktivitas/rutinan, dan deadline tugas hari ini akan muncul berurutan di sini.",
+                onClick = onTambahAgenda
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { item ->
+                    val (icon, accentColor, bgColor) = when (item.tipe) {
+                        TimelineTipe.KELAS -> {
+                            val (ac, bg) = KelasColorOption.getStyle(item.warnaLabel, isDark)
+                            Triple(Icons.Outlined.School, ac, bg)
+                        }
+                        TimelineTipe.AGENDA -> Triple(
+                            Icons.Outlined.EventNote,
+                            LabelGreen,
+                            if (isDark) LabelGreen.copy(alpha = 0.22f) else LabelGreenBg
+                        )
+                        TimelineTipe.TUGAS -> Triple(
+                            Icons.Rounded.PriorityHigh,
+                            LabelRed,
+                            if (isDark) LabelRed.copy(alpha = 0.22f) else LabelRedBg
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.jamLabel,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(48.dp)
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Surface(
+                            onClick = { onItemClick(item) },
+                            enabled = item.kelasId != null,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (item.tipe == TimelineTipe.KELAS) {
+                                    KelasLogoBox(
+                                        iconName = item.iconName,
+                                        logoUri = item.logoUri,
+                                        warnaLabel = item.warnaLabel,
+                                        isDark = isDark,
+                                        boxSize = 36.dp,
+                                        iconSize = 18.dp,
+                                        cornerRadius = 10.dp
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(bgColor),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = accentColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.judul,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textDecoration = if (item.isSelesai) TextDecoration.LineThrough else TextDecoration.None,
+                                        color = if (item.isSelesai) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.subjudul,
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -754,6 +1089,394 @@ private fun DeadlineItemCard(
             )
         }
     }
+}
+
+@Composable
+private fun AgendaItemCard(
+    agenda: AgendaEntity,
+    isDark: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val dateFmt = remember { SimpleDateFormat("dd MMM yyyy • HH.mm", Locale("id", "ID")) }
+    val timeFmt = remember { SimpleDateFormat("HH.mm", Locale("id", "ID")) }
+
+    val (badgeColor, badgeBg) = when (agenda.kategori.uppercase()) {
+        "UAS" -> LabelRed to (if (isDark) LabelRed.copy(alpha = 0.22f) else LabelRedBg)
+        "UTS" -> LabelYellow to (if (isDark) LabelYellow.copy(alpha = 0.22f) else LabelYellowBg)
+        "UH" -> LabelBlue to (if (isDark) LabelBlue.copy(alpha = 0.22f) else LabelBlueBg)
+        else -> LabelGreen to (if (isDark) LabelGreen.copy(alpha = 0.22f) else LabelGreenBg)
+    }
+
+    val jadwalText = if (agenda.isRutinan) {
+        "Tiap ${formatHariRutinan(agenda.hariRutinan)} • ${timeFmt.format(Date(agenda.tanggalTimestamp))}"
+    } else {
+        dateFmt.format(Date(agenda.tanggalTimestamp))
+    }
+
+    Surface(
+        onClick = onEdit,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = agenda.isSelesai,
+                onCheckedChange = { onToggle() },
+                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = agenda.judul,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = if (agenda.isSelesai) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (agenda.isSelesai) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (agenda.isRutinan) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "RUTIN",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
+                        Text(
+                            text = if (agenda.kategori.equals("PRIBADI", true)) "(pribadi)" else agenda.kategori.uppercase(),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = jadwalText,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (agenda.catatan.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = agenda.catatan,
+                        fontSize = 11.5.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            Row {
+                IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit Agenda",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Hapus Agenda",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AgendaFormDialog(
+    existing: AgendaEntity?,
+    onDismiss: () -> Unit,
+    onSave: (
+        judul: String,
+        kategori: String,
+        tanggalMillis: Long,
+        catatan: String,
+        isRutinan: Boolean,
+        hariRutinan: String
+    ) -> Unit
+) {
+    val isEdit = existing != null
+    var judul by remember { mutableStateOf(existing?.judul ?: "") }
+    var kategori by remember { mutableStateOf(existing?.kategori ?: "PRIBADI") }
+    var catatan by remember { mutableStateOf(existing?.catatan ?: "") }
+    var isRutinan by remember { mutableStateOf(existing?.isRutinan ?: false) }
+    var selectedHari by remember {
+        mutableStateOf(
+            existing?.hariRutinan
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.toSet()
+                ?.takeIf { it.isNotEmpty() }
+                ?: setOf(Calendar.MONDAY)
+        )
+    }
+    var selectedTanggalMillis by remember {
+        mutableLongStateOf(
+            existing?.tanggalTimestamp
+                ?: Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, 8)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                }.timeInMillis
+        )
+    }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val dateShortFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")) }
+    val timeFmt = remember { SimpleDateFormat("HH.mm", Locale("id", "ID")) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedTanggalMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { pickedUtc ->
+                        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                            timeInMillis = pickedUtc
+                        }
+                        val localCal = Calendar.getInstance().apply {
+                            timeInMillis = selectedTanggalMillis
+                            set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                            set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                            set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+                        }
+                        selectedTanggalMillis = localCal.timeInMillis
+                    }
+                    showDatePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val currentCal = Calendar.getInstance().apply { timeInMillis = selectedTanggalMillis }
+        val timePickerState = rememberTimePickerState(
+            initialHour = currentCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = currentCal.get(Calendar.MINUTE),
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Pilih Jam Agenda", fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = Calendar.getInstance().apply {
+                        timeInMillis = selectedTanggalMillis
+                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                        set(Calendar.MINUTE, timePickerState.minute)
+                        set(Calendar.SECOND, 0)
+                    }
+                    selectedTanggalMillis = updated.timeInMillis
+                    showTimePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (isEdit) "Edit Agenda" else "Tambah Agenda Baru",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = judul,
+                    onValueChange = { judul = it },
+                    label = { Text("Judul Agenda") },
+                    placeholder = { Text("Contoh: Olahraga Pagi / UH Fisika") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Kategori", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("UH" to "UH", "UTS" to "UTS", "UAS" to "UAS", "PRIBADI" to "(pribadi)").forEach { (key, lbl) ->
+                        FilterChip(
+                            selected = kategori == key,
+                            onClick = { kategori = key },
+                            label = { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                        )
+                    }
+                }
+
+                // Switch Rutinan Mingguan
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Rutinan Mingguan",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Otomatis berulang di hari yang dipilih",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = isRutinan,
+                            onCheckedChange = { isRutinan = it }
+                        )
+                    }
+                }
+
+                if (isRutinan) {
+                    Text("Pilih Hari Rutinan", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        HARI_OPTIONS.forEach { (dayConst, label) ->
+                            val selected = selectedHari.contains(dayConst)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    selectedHari = if (selected) {
+                                        if (selectedHari.size > 1) selectedHari - dayConst else selectedHari
+                                    } else {
+                                        selectedHari + dayConst
+                                    }
+                                },
+                                label = { Text(label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+
+                    Text("Jam Rutinan", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(
+                        onClick = { showTimePicker = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = timeFmt.format(Date(selectedTanggalMillis)), fontSize = 12.sp)
+                    }
+                } else {
+                    Text("Tanggal & Jam", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showDatePicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1.3f)
+                        ) {
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(dateShortFmt.format(Date(selectedTanggalMillis)), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { showTimePicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(timeFmt.format(Date(selectedTanggalMillis)), fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = catatan,
+                    onValueChange = { catatan = it },
+                    label = { Text("Catatan / Materi (Opsional)") },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val hariCsv = selectedHari.sorted().joinToString(",")
+                    onSave(judul, kategori, selectedTanggalMillis, catatan, isRutinan, hariCsv)
+                },
+                enabled = judul.isNotBlank() && (!isRutinan || selectedHari.isNotEmpty())
+            ) {
+                Text(if (isEdit) "Simpan" else "Tambah")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
 }
 
 @Composable

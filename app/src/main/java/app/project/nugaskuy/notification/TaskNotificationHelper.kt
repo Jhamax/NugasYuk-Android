@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import app.project.nugaskuy.MainActivity
 import app.project.nugaskuy.R
 import app.project.nugaskuy.data.local.dao.ProduktifDao
+import app.project.nugaskuy.data.local.entity.AgendaEntity
 import app.project.nugaskuy.data.local.entity.KelasEntity
 import app.project.nugaskuy.data.local.entity.NotifikasiEntity
 import app.project.nugaskuy.data.local.entity.TugasEntity
@@ -40,12 +41,15 @@ class TaskNotificationHelper @Inject constructor(
         const val EXTRA_TUGAS_ID = "extra_tugas_id"
         const val EXTRA_REMINDER_TYPE = "extra_reminder_type"
         const val EXTRA_KELAS_ID = "extra_kelas_id"
+        const val EXTRA_AGENDA_ID = "extra_agenda_id"
+        const val EXTRA_AGENDA_DAY = "extra_agenda_day"
 
         const val TYPE_H1 = "DEADLINE_H1"
         const val TYPE_H3 = "DEADLINE_H3"
         const val TYPE_OVERDUE = "OVERDUE"
         const val TYPE_COMPLETED = "TUGAS_SELESAI"
         const val TYPE_KELAS_REMINDER = "KELAS_REMINDER"
+        const val TYPE_AGENDA_REMINDER = "AGENDA_REMINDER"
 
         private const val HOURS_24_MILLIS = 24L * 60L * 60L * 1000L
         private const val HOURS_3_MILLIS = 3L * 60L * 60L * 1000L
@@ -65,7 +69,7 @@ class TaskNotificationHelper @Inject constructor(
                 "Pengingat & Histori Tugas",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, tugas selesai, dan jadwal kelas (dengan getar)"
+                description = "Notifikasi pengingat deadline H-1, H-3 jam, tugas terlewat, tugas selesai, jadwal kelas, dan agenda (dengan getar)"
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
                 setShowBadge(true)
@@ -76,7 +80,7 @@ class TaskNotificationHelper @Inject constructor(
                 "Pengingat & Histori Tugas (Tanpa Getar)",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pengingat tugas dan jadwal kelas tanpa getaran perangkat"
+                description = "Notifikasi pengingat tugas, jadwal kelas, dan agenda tanpa getaran perangkat"
                 vibrationPattern = null
                 enableVibration(false)
                 setShowBadge(true)
@@ -236,6 +240,104 @@ class TaskNotificationHelper @Inject constructor(
         if (pi != null) {
             alarmManager.cancel(pi)
             pi.cancel()
+        }
+    }
+
+    /**
+     * Menjadwalkan pengingat agenda sekali jalan atau rutinan mingguan.
+     * Request code memakai rentang 900_000+ agar tidak bentrok dengan Tugas (100k–700k) & Kelas (800k).
+     */
+    fun scheduleAgendaReminder(agenda: AgendaEntity) {
+        cancelAgendaReminder(agenda.id)
+        if (agenda.isSelesai) return
+
+        val now = System.currentTimeMillis()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+        if (agenda.isRutinan) {
+            val baseCal = Calendar.getInstance().apply { timeInMillis = agenda.tanggalTimestamp }
+            val hour = baseCal.get(Calendar.HOUR_OF_DAY)
+            val minute = baseCal.get(Calendar.MINUTE)
+
+            val days = agenda.hariRutinan.split(",")
+                .mapNotNull { it.trim().toIntOrNull() }
+                .distinct()
+
+            days.forEach { dayOfWeek ->
+                val triggerCal = Calendar.getInstance().apply {
+                    set(Calendar.DAY_OF_WEEK, dayOfWeek)
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= now) {
+                        add(Calendar.WEEK_OF_YEAR, 1)
+                    }
+                }
+                setAgendaAlarm(
+                    agendaId = agenda.id,
+                    dayOfWeek = dayOfWeek,
+                    requestCode = 900_000 + (agenda.id * 10) + dayOfWeek,
+                    triggerAtMillis = triggerCal.timeInMillis,
+                    alarmManager = alarmManager
+                )
+            }
+        } else {
+            if (agenda.tanggalTimestamp <= now) return
+            setAgendaAlarm(
+                agendaId = agenda.id,
+                dayOfWeek = 0,
+                requestCode = 900_000 + (agenda.id * 10),
+                triggerAtMillis = agenda.tanggalTimestamp,
+                alarmManager = alarmManager
+            )
+        }
+    }
+
+    fun cancelAgendaReminder(agendaId: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        // day = 0 untuk agenda sekali jalan, 1..7 untuk Calendar.DAY_OF_WEEK (rutinan)
+        (0..7).forEach { day ->
+            val reqCode = 900_000 + (agendaId * 10) + day
+            val intent = Intent(context, AgendaReminderReceiver::class.java).apply {
+                putExtra(EXTRA_AGENDA_ID, agendaId)
+                putExtra(EXTRA_AGENDA_DAY, day)
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                reqCode,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pi != null) {
+                alarmManager.cancel(pi)
+                pi.cancel()
+            }
+        }
+    }
+
+    private fun setAgendaAlarm(
+        agendaId: Int,
+        dayOfWeek: Int,
+        requestCode: Int,
+        triggerAtMillis: Long,
+        alarmManager: AlarmManager
+    ) {
+        val intent = Intent(context, AgendaReminderReceiver::class.java).apply {
+            putExtra(EXTRA_AGENDA_ID, agendaId)
+            putExtra(EXTRA_AGENDA_DAY, dayOfWeek)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
         }
     }
 
