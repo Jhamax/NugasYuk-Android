@@ -49,9 +49,7 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
                 `kategori` TEXT NOT NULL,
                 `tanggalTimestamp` INTEGER NOT NULL,
                 `catatan` TEXT NOT NULL,
-                `isSelesai` INTEGER NOT NULL,
-                `isRutinan` INTEGER NOT NULL,
-                `hariRutinan` TEXT NOT NULL
+                `isSelesai` INTEGER NOT NULL
             )
             """.trimIndent()
         )
