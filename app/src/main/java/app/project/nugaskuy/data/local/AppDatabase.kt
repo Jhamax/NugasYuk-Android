@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import app.project.nugaskuy.data.local.dao.ProduktifDao
 import app.project.nugaskuy.data.local.dao.UserDao
+import app.project.nugaskuy.data.local.entity.AgendaEntity
 import app.project.nugaskuy.data.local.entity.CatatanEntity
 import app.project.nugaskuy.data.local.entity.FocusSessionEntity
 import app.project.nugaskuy.data.local.entity.KelasEntity
@@ -18,9 +19,10 @@ import app.project.nugaskuy.data.local.entity.UserEntity
         TugasEntity::class,
         CatatanEntity::class,
         FocusSessionEntity::class,
-        NotifikasiEntity::class
+        NotifikasiEntity::class,
+        AgendaEntity::class
     ],
-    version = 8,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

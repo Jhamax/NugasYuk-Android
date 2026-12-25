@@ -17,5 +17,6 @@ data class TugasEntity(
     val completedTimestamp: Long? = null,
     val pdfUri: String? = null,
     val pdfName: String? = null,
-    val driveUrl: String? = null
+    val driveUrl: String? = null,
+    val imageUri: String? = null
 )

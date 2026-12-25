@@ -101,7 +101,8 @@ class DetailKelasViewModel @Inject constructor(
         deadlineMillis: Long,
         pdfUri: String? = null,
         pdfName: String? = null,
-        driveUrl: String? = null
+        driveUrl: String? = null,
+        imageUri: String? = null
     ) {
         val kelas = uiState.value.kelas ?: return
         if (judul.isBlank()) return
@@ -115,7 +116,8 @@ class DetailKelasViewModel @Inject constructor(
                 deadlineTimestamp = deadlineMillis,
                 pdfUri = pdfUri?.takeIf { it.isNotBlank() },
                 pdfName = pdfName?.trim()?.takeIf { it.isNotBlank() },
-                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() }
+                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() },
+                imageUri = imageUri?.takeIf { it.isNotBlank() }
             )
             val generatedId = produktifDao.insertTugas(newTugas).toInt()
             taskNotificationHelper.scheduleTaskReminders(
@@ -133,7 +135,8 @@ class DetailKelasViewModel @Inject constructor(
         deadlineMillis: Long,
         pdfUri: String? = null,
         pdfName: String? = null,
-        driveUrl: String? = null
+        driveUrl: String? = null,
+        imageUri: String? = null
     ) {
         val namaKelas = uiState.value.kelas?.namaKelas ?: "Mata Kuliah"
         if (judul.isBlank()) return
@@ -145,7 +148,8 @@ class DetailKelasViewModel @Inject constructor(
                 deadlineTimestamp = deadlineMillis,
                 pdfUri = pdfUri?.takeIf { it.isNotBlank() },
                 pdfName = pdfName?.trim()?.takeIf { it.isNotBlank() },
-                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() }
+                driveUrl = driveUrl?.trim()?.takeIf { it.isNotBlank() },
+                imageUri = imageUri?.takeIf { it.isNotBlank() }
             )
             produktifDao.updateTugas(updated)
             taskNotificationHelper.scheduleTaskReminders(updated, namaKelas)

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,7 +18,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,16 +58,20 @@ import app.project.nugaskuy.ui.components.CoachMarkTargetId
 import app.project.nugaskuy.ui.components.coachMarkTarget
 import app.project.nugaskuy.ui.screens.auth.AuthViewModel
 import java.io.File
+import app.project.nugaskuy.BuildConfig
 
 private enum class ProfilSubScreen {
     MAIN,
     EDIT_PROFIL,
     PENGATURAN_NOTIFIKASI,
-    TENTANG_APLIKASI
+    TENTANG_APLIKASI,
+    TIPS_PRODUKTIF
 }
 
 private const val NUGASYUK_REPO_URL = "https://github.com/Jhamax/NugasYuk-Android"
 private const val NUGASYUK_README_URL = "https://github.com/Jhamax/NugasYuk-Android/#readme"
+private const val NUGASYUK_ISSUES_URL = "https://github.com/Jhamax/NugasYuk-Android/issues/new"
+private const val NUGASYUK_BUG_EMAIL = "nugasyuksupport@gmail.com"
 
 @Composable
 fun ProfilScreen(
@@ -84,6 +89,7 @@ fun ProfilScreen(
     var deleteConfirmationInput by remember { mutableStateOf("") }
     var showVersionDialog by remember { mutableStateOf(false) }
     var showDeveloperDialog by remember { mutableStateOf(false) }
+    var showReportBugDialog by remember { mutableStateOf(false) }
 
     val isGuestAccount = state.user?.email == AuthViewModel.GUEST_EMAIL
 
@@ -105,9 +111,11 @@ fun ProfilScreen(
                         viewModel.resetEditState()
                         activeSubScreen = ProfilSubScreen.EDIT_PROFIL
                     },
+                    onOpenTipsProduktif = { activeSubScreen = ProfilSubScreen.TIPS_PRODUKTIF },
                     onOpenTentangAplikasi = { activeSubScreen = ProfilSubScreen.TENTANG_APLIKASI },
                     onOpenVersiInfo = { showVersionDialog = true },
                     onOpenPengembangInfo = { showDeveloperDialog = true },
+                    onOpenLaporkanMasalah = { showReportBugDialog = true },
                     onRequestLogout = { showLogoutDialog = true }
                 )
             }
@@ -154,6 +162,14 @@ fun ProfilScreen(
                     unreadNotifCount = state.unreadNotifCount,
                     onOpenNotifikasi = onOpenNotifikasi,
                     onBack = { activeSubScreen = ProfilSubScreen.MAIN }
+                )
+            }
+
+            ProfilSubScreen.TIPS_PRODUKTIF -> {
+                TipsProduktifScreen(
+                    unreadNotifCount = state.unreadNotifCount,
+                    onOpenNotifikasi = onOpenNotifikasi,
+                    onNavigateBack = { activeSubScreen = ProfilSubScreen.MAIN }
                 )
             }
         }
@@ -362,7 +378,7 @@ fun ProfilScreen(
             },
             title = {
                 Text(
-                    text = "Versi Aplikasi v1.0.0",
+                    text = "Versi Aplikasi v${BuildConfig.VERSION_NAME}",
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -452,6 +468,68 @@ fun ProfilScreen(
             }
         )
     }
+
+    // Dialog Laporkan Masalah / Bug
+    if (showReportBugDialog) {
+        val context = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { showReportBugDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.BugReport,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "Laporkan Masalah / Bug",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Menemukan error, tampilan kurang pas, atau punya saran fitur? Pilih jalur laporan di bawah ini:",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• GitHub Issues: Format laporan otomatis terisi di browser.\n• Kirim Email: Langsung membuka Gmail ke $NUGASYUK_BUG_EMAIL dengan format siap kirim.",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showReportBugDialog = false
+                        openGitHubBugReport(context)
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("GitHub Issues", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showReportBugDialog = false
+                        sendBugReportEmail(context)
+                    }
+                ) {
+                    Text("Kirim Email", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
 }
 
 private fun openExternalLink(context: Context, url: String) {
@@ -461,6 +539,85 @@ private fun openExternalLink(context: Context, url: String) {
         }
         context.startActivity(intent)
     } catch (_: Exception) {
+    }
+}
+
+private fun getBugReportDeviceInfo(): String {
+    val manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+    return "$manufacturer ${Build.MODEL} (Android ${Build.VERSION.RELEASE})"
+}
+
+private fun openGitHubBugReport(context: Context) {
+    val appVersion = "v${BuildConfig.VERSION_NAME}"
+    val deviceName = getBugReportDeviceInfo()
+    val title = "[Keluhan / Saran / Bug] - "
+    val body = """
+        Halo Tim NugasYuk,
+
+        Saya ingin menyampaikan:
+        - **Jenis laporan:** [Keluhan / Saran / Bug]
+        - **Versi aplikasi:** $appVersion
+        - **Perangkat:** $deviceName
+
+        ### Deskripsi
+        [Tuliskan masalah atau saran Anda di sini]
+
+        ### Langkah memunculkan ulang (jika bug)
+        1. 
+        2. 
+    """.trimIndent()
+
+    val urlWithParams = NUGASYUK_ISSUES_URL.toUri().buildUpon()
+        .appendQueryParameter("title", title)
+        .appendQueryParameter("body", body)
+        .build()
+        .toString()
+
+    openExternalLink(context, urlWithParams)
+}
+
+private fun sendBugReportEmail(context: Context) {
+    val appVersion = "v${BuildConfig.VERSION_NAME}"
+    val deviceName = getBugReportDeviceInfo()
+    val subject = "[Keluhan / Saran / Bug] - NugasYuk"
+    val body = """
+        Halo Tim NugasYuk,
+
+        Saya ingin menyampaikan:
+        • Jenis laporan: [Keluhan/Saran/Bug]
+        • Versi aplikasi: $appVersion
+        • Perangkat: $deviceName
+
+        Deskripsi:
+        [Tuliskan masalah atau saran Anda di sini]
+
+        Terima kasih.
+    """.trimIndent()
+
+    val gmailIntent = Intent(Intent.ACTION_SENDTO).apply {
+        data = "mailto:".toUri()
+        setPackage("com.google.android.gm")
+        putExtra(Intent.EXTRA_EMAIL, arrayOf(NUGASYUK_BUG_EMAIL))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    try {
+        context.startActivity(gmailIntent)
+    } catch (_: Exception) {
+        val fallbackIntent = Intent(Intent.ACTION_SENDTO).apply {
+            data = "mailto:".toUri()
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(NUGASYUK_BUG_EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(Intent.createChooser(fallbackIntent, "Kirim laporan lewat..."))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Tidak ada aplikasi email ditemukan di perangkat ini.", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
@@ -476,9 +633,11 @@ private fun ProfilMainContent(
     onToggleDarkMode: (Boolean) -> Unit,
     onOpenPengaturanNotifikasi: () -> Unit,
     onOpenEditProfil: () -> Unit,
+    onOpenTipsProduktif: () -> Unit,
     onOpenTentangAplikasi: () -> Unit,
     onOpenVersiInfo: () -> Unit,
     onOpenPengembangInfo: () -> Unit,
+    onOpenLaporkanMasalah: () -> Unit,
     onRequestLogout: () -> Unit
 ) {
     LazyColumn(
@@ -594,6 +753,15 @@ private fun ProfilMainContent(
             }
         }
 
+        item {
+            ProfilMenuCard(
+                icon = Icons.Rounded.Lightbulb,
+                title = "Tips Produktif",
+                subtitle = "Kumpulan tips belajar dan manajemen waktu",
+                onClick = onOpenTipsProduktif
+            )
+        }
+
         // Section: Informasi Aplikasi
         item {
             Spacer(modifier = Modifier.height(4.dp))
@@ -613,8 +781,8 @@ private fun ProfilMainContent(
             ProfilInfoValueCard(
                 icon = Icons.Rounded.FormatListBulleted,
                 title = "Versi Aplikasi",
-                subtitle = "NugasYuk v1.0.0 • GitHub Release",
-                trailingValue = "v1.0.0",
+                subtitle = "NugasYuk v${BuildConfig.VERSION_NAME} • GitHub Release",
+                trailingValue = "v${BuildConfig.VERSION_NAME}",
                 onClick = onOpenVersiInfo
             )
         }
@@ -626,6 +794,15 @@ private fun ProfilMainContent(
                 subtitle = "Teknik Informatika UIN Bandung",
                 trailingValue = "Tim 3",
                 onClick = onOpenPengembangInfo
+            )
+        }
+
+        item {
+            ProfilMenuCard(
+                icon = Icons.Rounded.BugReport,
+                title = "Laporkan Masalah / Bug",
+                subtitle = "Kirim kendala, error, atau saran ke Tim 3",
+                onClick = onOpenLaporkanMasalah
             )
         }
 

@@ -1,6 +1,7 @@
 package app.project.nugaskuy.data.local.dao
 
 import androidx.room.*
+import app.project.nugaskuy.data.local.entity.AgendaEntity
 import app.project.nugaskuy.data.local.entity.CatatanEntity
 import app.project.nugaskuy.data.local.entity.FocusSessionEntity
 import app.project.nugaskuy.data.local.entity.KelasEntity
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProduktifDao {
+
     // --- KELAS ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertKelas(kelas: KelasEntity): Long
@@ -137,4 +139,26 @@ interface ProduktifDao {
 
     @Query("DELETE FROM notifikasi WHERE userId = :userId AND createdAt < :thresholdMillis")
     suspend fun deleteOldNotifikasi(userId: Int, thresholdMillis: Long)
+
+    // --- AGENDA / TO-DO PENGINGAT (UH, UTS, UAS, UMUM) ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAgenda(agenda: AgendaEntity): Long
+
+    @Update
+    suspend fun updateAgenda(agenda: AgendaEntity)
+
+    @Delete
+    suspend fun deleteAgenda(agenda: AgendaEntity)
+
+    @Query("SELECT * FROM agenda WHERE userId = :userId ORDER BY isSelesai ASC, tanggalTimestamp ASC")
+    fun getAgendaByUser(userId: Int): Flow<List<AgendaEntity>>
+
+    @Query("SELECT * FROM agenda WHERE id = :agendaId LIMIT 1")
+    suspend fun getAgendaByIdSync(agendaId: Int): AgendaEntity?
+
+    @Query("UPDATE agenda SET isSelesai = :isSelesai WHERE id = :agendaId")
+    suspend fun updateStatusAgenda(agendaId: Int, isSelesai: Boolean)
+
+    @Query("DELETE FROM agenda WHERE userId = :userId")
+    suspend fun deleteAllAgendaByUser(userId: Int)
 }
