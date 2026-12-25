@@ -64,11 +64,11 @@ Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk di
 
 | Beranda (Dashboard) | Asisten NugasYuk! | Kelasku | Penambahan Tugas & Catatan |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/beranda.jpeg" width="180"/> | <img src="screenshots/asisten.jpeg" width="180"/> | <img src="screenshots/kelasku.jpeg" width="180"/> | <img src="screenshots/tugas.jpeg" width="180"/> |
+| <img src="screenshots/beranda.jpg" width="180"/> | <img src="screenshots/asisten.jpg" width="180"/> | <img src="screenshots/kelasku.jpg" width="180"/> | <img src="screenshots/tugas.jpg" width="180"/> |
 
 | Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
 | :---: | :---: | :---: |
-| <img src="screenshots/fokus.jpeg" width="180"/> | <img src="screenshots/riwayat.jpeg" width="180"/> | <img src="screenshots/profile.jpeg" width="180"/> |
+| <img src="screenshots/fokus.jpg" width="180"/> | <img src="screenshots/riwayat.jpg" width="180"/> | <img src="screenshots/profile.jpg" width="180"/> |
 
 ---
 
