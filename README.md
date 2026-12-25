@@ -1,5 +1,3 @@
-<div align="center">
-
 # 📱 NugasYuk! — Aplikasi Produktivitas Mahasiswa
 
 **NugasYuk!** adalah aplikasi mobile berbasis Android (*offline-first*) yang dirancang untuk membantu mahasiswa mengelola jadwal kuliah, tugas, agenda ujian & rutinan, catatan materi, serta sesi belajar fokus (Pomodoro) secara terintegrasi dalam satu platform modern.
@@ -8,8 +6,6 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024)-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Jhamax/NugasYuk-Android)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Offline-First](https://img.shields.io/badge/Storage-Offline--First%20(Room)-orange?style=for-the-badge)](https://developer.android.com/training/data-storage/room)
-
-</div>
 
 ---
 
