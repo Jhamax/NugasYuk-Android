@@ -1,4 +1,4 @@
-# 📱 NugasYuk! — Aplikasi Produktivitas Mahasiswa
+# <img src="screenshots/nugasyuk.png" width="32" align="absmiddle"/>&nbsp; NugasYuk! — Aplikasi Produktivitas Mahasiswa
 
 **NugasYuk!** adalah aplikasi mobile berbasis Android (*offline-first*) yang dirancang untuk membantu mahasiswa mengelola jadwal kuliah, tugas, agenda ujian & rutinan, catatan materi, serta sesi belajar fokus (Pomodoro) secara terintegrasi dalam satu platform modern.
 
@@ -15,8 +15,8 @@ Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk di
 
 | Versi | Keterangan | Tautan Download |
 | :--- | :--- | :--- |
-| **v1.1.0 (Terbaru)** | Penambahan Agenda & Rutinan, Asisten NugasYuk!, Lampiran Tugas, Ekspor PDF, dan migrasi Room v11 | [![Download v1.1.0](https://img.shields.io/badge/Download-v1.1.0%20(.apk)-2ea44f?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.1.0/NugasYuk.apk) |
-| **v1.0.0 (Rilis Awal)** | Versi rilis perdana (juga dalam proses peninjauan di Google Play Store) | [![Download v1.0.0](https://img.shields.io/badge/Download-v1.0.0%20(.apk)-6e7681?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.0.0/NugasYuk.apk) |
+| **v1.1.0 (Terbaru)** | Penyegaran Dashboard, Agenda & Rutinan, Kalender & Jadwal Hari Ini, Asisten NugasYuk!, Lampiran Penugasan (PDF, Google Drive, Gambar), Ekspor PDF, Tips Produktivitas, Pelaporan Bug, & Migrasi Room v11 | [![Download v1.1.0](https://img.shields.io/badge/Download-v1.1.0%20(.apk)-2ea44f?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.1.0/NugasYuk.apk) |
+| **v1.0.0 (Rilis Awal)** | Versi rilis perdana (dalam proses peninjauan di Google Play Store) | [![Download v1.0.0](https://img.shields.io/badge/Download-v1.0.0%20(.apk)-6e7681?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.0.0/NugasYuk.apk) |
 
 > **Catatan Instalasi:** Jika muncul peringatan dari Google Play Protect saat memasang file `.apk` di luar Play Store, pilih **Tetap install** (*Install anyway*).
 >
@@ -26,13 +26,16 @@ Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk di
 
 ## 📜 Riwayat Versi (Changelog)
 
-### 🆕 v1.1.0 — Pembaruan Fitur & Stabilitas Database
-- **Agenda & Kegiatan Rutinan:** Pencatatan agenda dengan kategori (`UH`, `UTS`, `UAS`, `PRIBADI`) serta fitur **Rutinan** berulang sesuai hari pilihan.
+### 🆕 v1.1.0 — Pembaruan Fitur, UI & Stabilitas Database
+- **Penyegaran Dashboard (Beranda):** Tampilan beranda diperbarui agar lebih rapi, informatif, dan nyaman digunakan.
+- **Agenda & Rutinan:** Pencatatan agenda dengan kategori (`UH`, `UTS`, `UAS`, `PRIBADI`) serta fitur **Rutinan** berulang sesuai hari pilihan.
+- **Kalender & Jadwal Hari Ini:** Penambahan tampilan kalender dan ringkasan jadwal kegiatan/kelas hari ini agar aktivitas harian lebih mudah dipantau.
 - **Asisten NugasYuk!:** Asisten interaktif dalam aplikasi untuk mengecek aktivitas hari ini, mengelola agenda, membuka kalender, dan mencari catatan dengan cepat.
-- **Lampiran Tugas Lengkap:** Mendukung lampiran dokumen **PDF**, **gambar**, dan tautan **Google Drive** pada setiap tugas.
-- **Pengingat Jadwal Kelas:** Dukungan jadwal hari, jam mulai/selesai, ruangan, serta pengingat otomatis sebelum kelas dimulai.
-- **Ekspor Catatan ke PDF:** Kemudahan mengekspor catatan materi kuliah menjadi file PDF siap bagikan.
-- **Manajemen Versi Dinamis & Stabilitas Database:** Penggunaan `BuildConfig.VERSION_NAME` dan migrasi Room Database terstruktur (**v11**) agar data pengguna v1.0.0 tetap aman saat memperbarui ke v1.1.0.
+- **Lampiran Tugas Lengkap:** Penambahan fitur *insert* dokumen **PDF**, tautan **Google Drive**, dan **gambar** untuk setiap penugasan.
+- **Ekspor PDF:** Kemudahan mengekspor catatan materi kuliah menjadi file PDF siap bagikan.
+- **Tips Produktivitas:** Halaman kumpulan tips belajar dan manajemen waktu langsung di dalam aplikasi.
+- **Pelaporan Bug:** Fitur lapor masalah/bug atau saran langsung ke **GitHub Issues** maupun **Email** pengembang dengan informasi versi aplikasi dan perangkat yang otomatis terisi.
+- **Manajemen Versi Dinamis & Migrasi Room v11:** Penggunaan `BuildConfig.VERSION_NAME` serta migrasi Room Database terstruktur (**v11**) agar data pengguna v1.0.0 tetap aman saat memperbarui ke v1.1.0.
 
 ### 📦 v1.0.0 — Rilis Perdana (*Initial Release*)
 - **Autentikasi Lokal (*Offline-First*):** Registrasi dan Login menggunakan Email atau NIM yang tersimpan secara lokal di perangkat.
@@ -47,23 +50,25 @@ Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk di
 ## ✨ Fitur Utama
 
 - **Autentikasi Lokal & Mode Tamu (*Offline-First*):** Registrasi dan Login menggunakan Email atau NIM yang tersimpan aman secara lokal, dilengkapi opsi **Mode Tamu** untuk mencoba aplikasi langsung.
-- **Beranda (Dashboard):** Aksi cepat (*Quick Action*), *Mini Calendar* mingguan, pelacak *streak* belajar harian, progres kelas, dan pengingat *deadline* mendesak.
-- **Kelasku (Manajemen Mata Kuliah & Tugas):** Filter kelas berdasarkan semester dan label warna, detail ruangan & jadwal kuliah, manajemen tugas dengan prioritas (*High/Medium/Low*), lampiran PDF/gambar/Drive, serta catatan materi.
+- **Beranda (Dashboard):** Tampilan terbaru dengan aksi cepat (*Quick Action*), kalender & jadwal hari ini, pelacak *streak* belajar harian, progres kelas, dan pengingat *deadline* mendesak.
+- **Kelasku (Manajemen Mata Kuliah & Tugas):** Filter kelas berdasarkan semester dan label warna, detail ruangan & jadwal kuliah, manajemen tugas dengan prioritas (*High/Medium/Low*), lampiran **PDF, Google Drive, & gambar**, serta catatan materi dengan ekspor PDF.
 - **Agenda & Rutinan:** Kelola jadwal ujian (`UH`, `UTS`, `UAS`), agenda pribadi, dan kegiatan rutin mingguan.
 - **Fokus (Pomodoro Timer):** Pengatur waktu konsentrasi (25 menit fokus & 5 menit istirahat) dilengkapi fitur **Catatan Cepat** di tengah sesi belajar.
 - **Riwayat & Statistik:** Rekap riwayat penyelesaian tugas beserta grafik performa produktivitas.
 - **Asisten NugasYuk!:** Antarmuka percakapan cepat untuk membantu navigasi dan pengecekan aktivitas harian.
-- **Profil, Tips & Pengaturan:** Kustomisasi profil & foto, dukungan *Mode Gelap/Terang*, **Tips Produktif**, pengaturan notifikasi tugas/Pomodoro, fitur lapor bug (GitHub Issues & Email), serta opsi **Hapus Akun Permanen / Reset Data Tamu**.
+- **Profil, Tips & Pengaturan:** Kustomisasi profil & foto, dukungan *Mode Gelap/Terang*, **Tips Produktivitas**, pengaturan notifikasi tugas/Pomodoro, fitur **Pelaporan Bug** (GitHub Issues & Email), serta opsi **Hapus Akun Permanen / Reset Data Tamu**.
 
 ---
 
 ## 📸 Tampilan Aplikasi
 
-| Beranda (Dashboard) | Kelasku | Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="screenshots/beranda.jpeg" width="170"/> | <img src="screenshots/kelasku.jpeg" width="170"/> | <img src="screenshots/fokus.jpeg" width="170"/> | <img src="screenshots/riwayat.jpeg" width="170"/> | <img src="screenshots/profile.jpeg" width="170"/> |
+| Beranda (Dashboard) | Asisten NugasYuk! | Kelasku | Penambahan Tugas & Catatan |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/beranda.jpeg" width="180"/> | <img src="screenshots/asisten.jpeg" width="180"/> | <img src="screenshots/kelasku.jpeg" width="180"/> | <img src="screenshots/tugas.jpeg" width="180"/> |
 
-> *Tips:* Untuk menampilkan fitur baru seperti **Agenda**, **Asisten NugasYuk!**, atau **Mode Gelap**, simpan file gambarnya di folder `screenshots/` lalu tambahkan kolom baru pada tabel di atas.
+| Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
+| :---: | :---: | :---: |
+| <img src="screenshots/fokus.jpeg" width="180"/> | <img src="screenshots/riwayat.jpeg" width="180"/> | <img src="screenshots/profile.jpeg" width="180"/> |
 
 ---
 
@@ -161,4 +166,4 @@ Agar kolaborasi berjalan lancar tanpa konflik kode:
 
 ## 👥 Tim Pengembang
 
-Dikembangkan oleh **Kelompok 3 — Teknik Informatika, UIN Sunan Gunung Djati Bandung**.
+Dikembangkan oleh **Kelompok 3 — Teknik Informatika, Universitas Islam Negeri Sunan Gunung Djati Bandung**.
