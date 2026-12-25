@@ -11,9 +11,12 @@
 
 ## 📥 Download Aplikasi (Android)
 
-Unduh file instalasi resmi (**v1.1.0**) langsung melalui halaman **GitHub Releases** untuk dipasang di perangkat Android (minimal **Android 7.0 / API 24**):
+Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk dipasang di perangkat Android (minimal **Android 7.0 / API 24**):
 
-[![Download APK](https://img.shields.io/badge/Download-NugasYuk%20v1.1.0%20(.apk)-2ea44f?style=for-the-badge&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.1.0/NugasYuk.apk)
+| Versi | Keterangan | Tautan Download |
+| :--- | :--- | :--- |
+| **v1.1.0 (Terbaru)** | Penambahan Agenda & Rutinan, Asisten NugasYuk!, Lampiran Tugas, Ekspor PDF, dan migrasi Room v11 | [![Download v1.1.0](https://img.shields.io/badge/Download-v1.1.0%20(.apk)-2ea44f?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.1.0/NugasYuk.apk) |
+| **v1.0.0 (Rilis Awal)** | Versi rilis perdana (juga dalam proses peninjauan di Google Play Store) | [![Download v1.0.0](https://img.shields.io/badge/Download-v1.0.0%20(.apk)-6e7681?style=flat-square&logo=android)](https://github.com/Jhamax/NugasYuk-Android/releases/download/v1.0.0/NugasYuk.apk) |
 
 > **Catatan Instalasi:** Jika muncul peringatan dari Google Play Protect saat memasang file `.apk` di luar Play Store, pilih **Tetap install** (*Install anyway*).
 >
@@ -21,14 +24,23 @@ Unduh file instalasi resmi (**v1.1.0**) langsung melalui halaman **GitHub Releas
 
 ---
 
-## 🆕 Pembaruan v1.1.0
+## 📜 Riwayat Versi (Changelog)
 
+### 🆕 v1.1.0 — Pembaruan Fitur & Stabilitas Database
 - **Agenda & Kegiatan Rutinan:** Pencatatan agenda dengan kategori (`UH`, `UTS`, `UAS`, `PRIBADI`) serta fitur **Rutinan** berulang sesuai hari pilihan.
 - **Asisten NugasYuk!:** Asisten interaktif dalam aplikasi untuk mengecek aktivitas hari ini, mengelola agenda, membuka kalender, dan mencari catatan dengan cepat.
 - **Lampiran Tugas Lengkap:** Mendukung lampiran dokumen **PDF**, **gambar**, dan tautan **Google Drive** pada setiap tugas.
 - **Pengingat Jadwal Kelas:** Dukungan jadwal hari, jam mulai/selesai, ruangan, serta pengingat otomatis sebelum kelas dimulai.
 - **Ekspor Catatan ke PDF:** Kemudahan mengekspor catatan materi kuliah menjadi file PDF siap bagikan.
-- **Manajemen Versi Dinamis & Stabilitas Database:** Migrasi Room Database terstruktur (**v11**) agar data pengguna lama tetap aman saat pembaruan aplikasi.
+- **Manajemen Versi Dinamis & Stabilitas Database:** Penggunaan `BuildConfig.VERSION_NAME` dan migrasi Room Database terstruktur (**v11**) agar data pengguna v1.0.0 tetap aman saat memperbarui ke v1.1.0.
+
+### 📦 v1.0.0 — Rilis Perdana (*Initial Release*)
+- **Autentikasi Lokal (*Offline-First*):** Registrasi dan Login menggunakan Email atau NIM yang tersimpan secara lokal di perangkat.
+- **Beranda (Dashboard):** Aksi cepat (*Quick Action*), *Mini Calendar* mingguan, pelacak *streak* belajar harian, progres kelas, dan pengingat *deadline* mendesak.
+- **Kelasku:** Manajemen mata kuliah dengan pencarian, filter semester/label warna, daftar tugas dengan prioritas (*High/Medium/Low*), serta catatan materi per mata kuliah.
+- **Fokus (Pomodoro Timer):** Pengatur waktu konsentrasi (25 menit fokus & 5 menit istirahat) dilengkapi fitur **Catatan Cepat**.
+- **Riwayat & Statistik:** Rekap riwayat penyelesaian tugas beserta grafik performa produktivitas.
+- **Profil & Pengaturan:** Kustomisasi profil & foto, dukungan *Mode Gelap/Terang*, serta pengaturan notifikasi pengingat tugas dan jadwal kelas.
 
 ---
 
