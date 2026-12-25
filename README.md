@@ -1,4 +1,4 @@
-# <img src="screenshots/nugasyuk.png" width="32" align="absmiddle"/>&nbsp; NugasYuk! — Aplikasi Produktivitas Mahasiswa
+# <img src="screenshot/nugasyuk.png" width="32" align="absmiddle"/>&nbsp; NugasYuk! — Aplikasi Produktivitas Mahasiswa
 
 **NugasYuk!** adalah aplikasi mobile berbasis Android (*offline-first*) yang dirancang untuk membantu mahasiswa mengelola jadwal kuliah, tugas, agenda ujian & rutinan, catatan materi, serta sesi belajar fokus (Pomodoro) secara terintegrasi dalam satu platform modern.
 
@@ -64,11 +64,11 @@ Unduh file instalasi resmi langsung melalui halaman **GitHub Releases** untuk di
 
 | Beranda (Dashboard) | Asisten NugasYuk! | Kelasku | Penambahan Tugas & Catatan |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/beranda.jpg" width="180"/> | <img src="screenshots/asisten.jpg" width="180"/> | <img src="screenshots/kelasku.jpg" width="180"/> | <img src="screenshots/tugas.jpg" width="180"/> |
+| <img src="screenshot/beranda.jpg" width="180"/> | <img src="screenshot/asisten.jpg" width="180"/> | <img src="screenshot/kelasku.jpg" width="180"/> | <img src="screenshot/tugas.jpg" width="180"/> |
 
 | Fokus (Pomodoro) | Riwayat & Statistik | Profil & Pengaturan |
 | :---: | :---: | :---: |
-| <img src="screenshots/fokus.jpg" width="180"/> | <img src="screenshots/riwayat.jpg" width="180"/> | <img src="screenshots/profile.jpg" width="180"/> |
+| <img src="screenshot/fokus.jpg" width="180"/> | <img src="screenshot/riwayat.jpg" width="180"/> | <img src="screenshot/profile.jpg" width="180"/> |
 
 ---
 
